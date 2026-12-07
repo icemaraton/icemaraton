@@ -117,6 +117,12 @@ export function words(sec: number): string {
 
 const roParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Days since 1970 of the Romanian calendar date of `ms` (for day numbers that flip at local midnight). */
+/** «Name – what happens» → ['Name', 'what happens']; a title without « – » is all name. */
+export function splitGoal(t: string): [string, string] {
+  const i = t.indexOf(' – ');
+  return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 3).trim()] : [t, ''];
+}
+
 export function roDay(ms: number): number {
   const [y, m, d] = roParts.format(new Date(ms)).split('-').map(Number);
   return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
@@ -451,8 +457,15 @@ export function derive(s: State, d: SiteData) {
   const happenedCount = track.filter((t) => t.state === 'done').length;
   const pending = track.find((t) => t.state === 'unlocked') ?? null;
   const pendingWhen = pending ? d.goals[Number(pending.no) - 1]?.when ?? '' : '';
-  const step = N ? 100 / N : 0;
-  const fillW = unlockedCount === 0 ? 0 : Math.min((N - 1) * step, (unlockedCount - 1 + (unlockedCount < N ? progress / 100 : 0)) * step);
+  // Desktop track: at most 12 points, a window that follows the next milestone (3 behind it).
+  const WIN = 12;
+  const w0 = Math.max(0, Math.min(unlockedCount - 3, N - WIN));
+  const trackWin = track.slice(w0, w0 + WIN);
+  const W = trackWin.length;
+  const step = W ? 100 / W : 0;
+  const lineL = w0 > 0 ? 0 : step / 2, lineR = w0 + W < N ? 0 : step / 2;
+  const at = unlockedCount - 1 - w0 + (unlockedCount < N ? progress / 100 : 0);  // in points, from the first shown
+  const fillW = unlockedCount === 0 ? 0 : Math.max(0, Math.min(100 - lineR - lineL, (at + 0.5) * step - lineL));
   const nextGoal = unlockedCount < N ? d.goals[unlockedCount] : null;
   const clips = d.goals.map((g, i) => ({ g, i })).filter(({ g }) => g.doneAt && g.clip).map(({ g, i }) => ({
     no: pad(i + 1), title: g.title, clip: g.clip!, amount: fmtInt(g.threshold) + ' €',
@@ -672,14 +685,15 @@ export function derive(s: State, d: SiteData) {
     morePrizesLabel: s.more.prizes ? 'Ascunde premiile' : 'Vezi toate premiile',
     moreFeedPressed: bool(s.more.feed), moreLoyalPressed: bool(s.more.loyal), moreGoalsPressed: bool(s.more.goals),
     moreDaysPressed: bool(s.more.days), morePrizesPressed: bool(s.more.prizes),
-    trackCols: `repeat(${Math.max(1, N)}, minmax(0, 1fr))`,
-    track, trackFill: fillW.toFixed(2) + '%', trackLeft: (step / 2).toFixed(2) + '%', segs,
+    trackCols: `repeat(${Math.max(1, N)}, minmax(0, 1fr))`, trackWinCols: `repeat(${Math.max(1, W)}, minmax(0, 1fr))`,
+    track, trackWin, trackFill: fillW.toFixed(2) + '%', trackLeft: lineL.toFixed(2) + '%', trackRight: lineR.toFixed(2) + '%', segs,
     goalsHead: `${happenedCount} din ${N} făcute.`,
     goalsPhone: `${happenedCount} din ${N} făcute${pending ? ` · ${pending.no} urmează live` : ''}`,
     goalsLast: N ? fmtInt(d.goals[N - 1].threshold) + ' €' : '',
     hasNextGoal: nextGoal !== null, allGoalsDone: N > 0 && nextGoal === null,
-    nextTag: nextGoal ? `URMĂTORUL · ${pad(unlockedCount + 1)}` : '', nextNoTitle: nextGoal ? `${pad(unlockedCount + 1)} · ${nextGoal.title}` : '',
-    nextTitle: nextGoal?.title ?? '', nextAmount: nextGoal ? fmtInt(nextGoal.threshold) + ' €' : '',
+    nextTag: nextGoal ? `URMĂTORUL · ${pad(unlockedCount + 1)}` : '', nextNoTitle: nextGoal ? `${pad(unlockedCount + 1)} · ${splitGoal(nextGoal.title)[0]}` : '',
+    nextTitle: nextGoal ? splitGoal(nextGoal.title)[0] : '', nextDesc: nextGoal ? splitGoal(nextGoal.title)[1] : '',
+    hasNextDesc: !!nextGoal && splitGoal(nextGoal.title)[1] !== '', nextAmount: nextGoal ? fmtInt(nextGoal.threshold) + ' €' : '',
     nextBar: progress.toFixed(1) + '%',
     nextOf: nextGoal ? `${fmtInt(Math.floor(raised))} € din ${fmtInt(nextGoal.threshold)} €` : '',
     nextLeft: nextGoal ? `mai sunt ${fmtInt(Math.max(0, Math.ceil(nextGoal.threshold - raised)))} €` : '',

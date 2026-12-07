@@ -24,6 +24,7 @@
 .muted { color: #8C97A8; }
 .btn-more { display: none; margin-top: 8px; width: 100%; min-height: 44px; background: none; border: 2px solid #2A3445; color: #F2F5FA; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 16px; text-transform: uppercase; }
 .btn-more:hover { border-color: var(--ice); }
+.btn-goals { display: block; }  /* the desktop track shows 12 at a time */
 .prism-text { background: linear-gradient(135deg, #9FE8FF 0%, #A9B8FF 30%, #E2B6FF 52%, #FFD6C2 74%, #C8FFE9 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---- Sticky LIVE strip + nav ---- */

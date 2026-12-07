@@ -362,7 +362,7 @@ function track(v: Vals): string {
     next: ['#0B1018', 'var(--ice)', 'var(--ice)', '0 0 18px rgba(63,208,255,0.5)', 'var(--ice)', 'URMĂTORUL', 'var(--ice)'],
     rest: ['#080B10', '#2A3445', '#7D8899', 'none', '#8C97A8', '', '#8C97A8'],
   } as const;
-  return v.track.map((m) => {
+  return v.trackWin.map((m) => {
     const [bg, border, fg, glow, amt, tag, tagColor] = st[m.state as keyof typeof st];
     const label = `${m.no} · ${m.title}${m.state === 'done' ? ' · făcut' : m.state === 'unlocked' ? ' · deblocat' : m.state === 'next' ? ' · următorul' : ''}`;
     const inner = `<span class="ms-mark" style="background: ${bg}; border-color: ${border}; color: ${fg}; box-shadow: ${glow}">${m.state === 'done' ? '✓' : m.no}</span>

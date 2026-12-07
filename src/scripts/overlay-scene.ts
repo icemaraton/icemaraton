@@ -16,7 +16,7 @@ import type { SiteData, TickerItem } from '../data/types';
 import { badgeDefs, badgeIcons, overlayPieces, PRISM } from '../data/content';
 import { visibleSponsors } from '../lib/sponsorViews';
 import { tickerItem } from '../lib/events';
-import { derive, initialState } from '../lib/derive';
+import { derive, initialState, splitGoal } from '../lib/derive';
 import { LineBag, fillLine, groupFor, varsFor } from '../lib/lines';
 import { FALLBACK_LINE } from '../data/content';
 import { count, fmtInt } from '../lib/format';
@@ -417,7 +417,7 @@ function compare(d: SiteData) {
   if (reached(d) > reached(p)) {
     const i = reached(d) - 1, g = d.goals[i], next = d.goals[i + 1];
     moment({ cls: 'm-mile', ms: 10_000, big: true,
-      html: `<span class="mk">MILESTONE ${String(i + 1).padStart(2, '0')} DEBLOCAT · ${fmtInt(g.threshold)} €${g.sponsor ? ` · ${esc(g.sponsor).toUpperCase()}` : ''}</span><span class="mt">${esc(g.title)}</span>${next ? `<span class="mn">Următorul: ${String(i + 2).padStart(2, '0')} · ${esc(next.title)}, la ${fmtInt(next.threshold)} €</span>` : ''}` });
+      html: `<span class="mk">MILESTONE ${String(i + 1).padStart(2, '0')} DEBLOCAT · ${fmtInt(g.threshold)} €${g.sponsor ? ` · ${esc(g.sponsor).toUpperCase()}` : ''}</span><span class="mt">${esc(splitGoal(g.title)[0])}</span>${splitGoal(g.title)[1] ? `<span class="mn">${esc(splitGoal(g.title)[1])}</span>` : ''}${next ? `<span class="mn">Următorul: ${String(i + 2).padStart(2, '0')} · ${esc(splitGoal(next.title)[0])}, la ${fmtInt(next.threshold)} €</span>` : ''}` });
   }
   // Legends: #1 through the prism; 2–4 in gold, silver, bronze.
   for (const k of Object.keys(legendNames) as (keyof typeof legendNames)[]) {
@@ -588,7 +588,7 @@ function runTest(kind: string) {
     void bubbleLoop();
   } else if (kind === 'moments') {
     const next = data.goals.find((g) => data.raisedNum < g.threshold) ?? data.goals[0];
-    moment({ cls: 'm-mile', ms: 6000, html: `<span class="mk">TEST · MILESTONE DEBLOCAT</span><span class="mt">${esc(next?.title ?? 'Milestone de test')}</span>` });
+    moment({ cls: 'm-mile', ms: 6000, html: `<span class="mk">TEST · MILESTONE DEBLOCAT</span><span class="mt">${esc(next ? splitGoal(next.title)[0] : 'Milestone de test')}</span>` });
     moment({ cls: 'm-big', ms: 6000, html: '<span class="mk">TEST · MOMENT MARE</span><span class="mt"><b>+5:00:00</b> TEST · donație 50 €</span>' });
     moment({ cls: 'm-vote', ms: 6000, html: '<span class="mk">TEST · VOTUL ABONAȚILOR · CÂȘTIGĂ</span><span class="mt">Provocare de test</span><span class="mn">60% din voturi</span>' });
     if (data.prizes.length) wheelMoment('TEST', data.prizes[0][0], null);
