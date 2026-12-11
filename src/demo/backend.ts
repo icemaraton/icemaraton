@@ -40,7 +40,7 @@ interface DemoChallenge {
 interface DemoRound { id: number; number: number; opensAt: number; closesAt: number; winnerId: number | null; items: { challengeId: number; votes: number }[] }
 interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean }
 interface DemoRaffle {
-  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points'; minHours: number | null; by: string; at: number;
+  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null; by: string; at: number;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
   pointsCost?: number | null; entries?: string[]; entriesClosed?: number | null;
   /** The three ticks (migration 20261219100000). */
@@ -48,6 +48,8 @@ interface DemoRaffle {
   draws: { id: number; name: string; at: number; by: string; given: number | null; total: number; entrants?: string[]; shownAt?: number }[];
   /** On stream (one at a time) and ended (migration 20261221100000); when each entrant redeemed. */
   onStream?: boolean; ended?: number | null; entryAt?: Record<string, number>;
+  /** Discord (migration 20261224100000): the channel and the posts (demo: sample posts, no images). */
+  channel?: string | null; posts?: { id: string; name: string; body: string; at: number; status: 'pending' | 'approved' | 'rejected'; by: string | null }[];
 }
 interface DemoSuggestion { id: number; body: string; user: string; at: number; status: 'pending' | 'approved' | 'rejected' }
 
@@ -128,11 +130,11 @@ const RATES = { tier1: [360, 1], tier2: [720, 1], tier3: [1080, 1], gift: [360, 
 const WHEEL_MINUTES = 120;
 const today = () => new Date().toLocaleDateString('sv-SE');
 /** A raffle rule as private.raffle_rule_ok() checks it. */
-function raffleRule(rule: unknown, hours: unknown): { rule: 'all' | 'subs' | 'hours' | 'points'; minHours: number | null } {
-  if (rule !== 'all' && rule !== 'subs' && rule !== 'hours' && rule !== 'points') fail('bad_raffle');
+function raffleRule(rule: unknown, hours: unknown): { rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null } {
+  if (rule !== 'all' && rule !== 'subs' && rule !== 'hours' && rule !== 'points' && rule !== 'discord') fail('bad_raffle');
   const h = rule === 'hours' ? Number(hours) : null;
   if (rule === 'hours' && (!h || h <= 0 || h > 2000)) fail('bad_raffle_hours');
-  return { rule: rule as 'all' | 'subs' | 'hours' | 'points', minHours: h };
+  return { rule: rule as 'all' | 'subs' | 'hours' | 'points' | 'discord', minHours: h };
 }
 /** Bingo phase, as private.bingo_phase() in the database. */
 const bingoOpensAt = (s: DemoState) => (s.bingo.opensAt === undefined ? 0 : s.bingo.opensAt);
@@ -622,7 +624,7 @@ export class DemoBackend {
   // ---- Tombole and «Premii de dat» (same rules as migration 20261216100000) ----------
   /** Who is on a raffle's list: the simulated players (viewer_…) and the demo viewer when logged in. */
   private rafflePool(s: DemoState, rule: { rule: string; minHours: number | null; includeMods?: boolean; entries?: string[] }): string[] {
-    if (rule.rule === 'points') {
+    if (rule.rule === 'points' || rule.rule === 'discord') {
       const modSet = new Set(s.mods.map((m) => m.toLowerCase()));
       return (rule.entries ?? []).filter((n) => n.toLowerCase() !== 'icemanlucky' && (rule.includeMods || !modSet.has(n.toLowerCase())));
     }
@@ -652,27 +654,39 @@ export class DemoBackend {
     return [...(s.raffles ?? [])].sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.id - a.id).map((r) => ({
       id: r.id, prize: r.prize, sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
       include_mods: !!r.includeMods, allow_past_winners: r.allowPast !== false, allow_repeat: !!r.allowRepeat,
+      discord_channel: r.channel ?? null, discord_guild: null, discord_error: null, discord_read_at: r.rule === 'discord' ? iso(Date.now() - 4000) : null,
+      posts: r.rule === 'discord' ? [...(r.posts ?? [])].sort((a, b) => Number(a.status !== 'pending') - Number(b.status !== 'pending') || b.at - a.at)
+        .map((p) => ({ id: p.id, name: p.name, login: p.name, body: p.body, image: null, at: iso(p.at), status: p.status, by: p.by })) : null,
+      posts_pending: (r.posts ?? []).filter((p) => p.status === 'pending').length,
       points_cost: r.pointsCost ?? null, entries_closed_at: iso(r.entriesClosed ?? null), on_twitch: r.rule === 'points' && !r.entriesClosed, reward_error: null, entries: (r.entries ?? []).length,
       on_stream: !!r.onStream, ended_at: iso(r.ended ?? null),
       pool: this.raffleCanWin(s, r).length,
       draws: r.draws.map((d) => ({ id: d.id, login: d.name, drawn_at: iso(d.at), drawn_by: d.by, given_at: iso(d.given), total: d.total })),
     }));
   }
-  raffleSave(id: number | null, prize: string, sponsor: string | null, ruleIn: unknown, hoursIn: unknown, ticks: { includeMods: boolean; allowPast: boolean; allowRepeat: boolean } = { includeMods: false, allowPast: true, allowRepeat: false }, costIn: unknown = null) {
+  raffleSave(id: number | null, prize: string, sponsor: string | null, ruleIn: unknown, hoursIn: unknown, ticks: { includeMods: boolean; allowPast: boolean; allowRepeat: boolean } = { includeMods: false, allowPast: true, allowRepeat: false }, costIn: unknown = null, chanIn: unknown = null) {
     return this.mutate((s) => {
       if (!prize.trim() || prize.trim().length > 120) fail('bad_raffle_prize');
       const r = raffleRule(ruleIn, hoursIn);
       const cost = r.rule === 'points' ? Number(costIn) : null;
       if (r.rule === 'points' && !(cost! >= 1 && cost! <= 1_000_000)) fail('bad_raffle_points');
+      const chan = r.rule === 'discord' ? String(chanIn ?? '').trim() : null;
+      if (r.rule === 'discord' && !/^[0-9]{15,22}$/.test(chan!)) fail('bad_discord_channel');
       const list = (s.raffles ??= []);
+      if (chan && list.some((x) => x.id !== id && x.rule === 'discord' && x.channel === chan && !x.ended)) fail('discord_channel_busy');
       if (id === null) {
         const nid = Math.max(0, ...list.map((x) => x.id)) + 1;
         // Demo: a points raffle starts with sample viewers who already redeemed.
         // Demo: a points raffle starts with a few sample viewers who already redeemed; more come in live (raffleDemoTick).
         const entries = r.rule === 'points' ? s.bingo.others.map((o) => o.user).filter((_, i) => i % 9 === 0).slice(0, 12) : [];
         const t0 = Date.now() - entries.length * 4000;
-        list.push({ id: nid, prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, entries, entriesClosed: null,
-          entryAt: Object.fromEntries(entries.map((n, i) => [n, t0 + i * 4000])), onStream: !list.some((x) => x.onStream), ended: null,
+        // Demo: a Discord raffle starts with sample posts, a few already approved.
+        const bodies = ['Setup-ul meu de gaming', 'Bradul de anul ăsta', 'Pisica mea la stream', 'Fanart', 'Camera mea'];
+        const posts = r.rule === 'discord' ? s.bingo.others.map((o) => o.user).filter((_, i) => i % 7 === 0).slice(0, 9)
+          .map((name, i) => ({ id: `demo-${nid}-${i}`, name, body: bodies[i % bodies.length], at: Date.now() - (9 - i) * 60_000, status: (i < 4 ? 'approved' : 'pending') as 'approved' | 'pending', by: i < 4 ? 'modi' : null })) : undefined;
+        if (posts) entries.push(...posts.filter((p) => p.status === 'approved').map((p) => p.name));
+        list.push({ id: nid, prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, entries, entriesClosed: null, channel: chan, posts,
+          entryAt: Object.fromEntries(entries.map((n, i) => [n, t0 + i * 4000])), onStream: r.rule !== 'discord' && !list.some((x) => x.onStream), ended: null,
           ...ticks, by: this.asMod ? 'modi' : 'icemanlucky', at: Date.now(), draws: [] });
         return nid;
       }
@@ -682,7 +696,8 @@ export class DemoBackend {
       if ((cur.rule !== r.rule || cur.minHours !== r.minHours || (cur.pointsCost ?? null) !== cost) && cur.draws.length) fail('raffle_drawn');
       if (cur.rule === 'points' && r.rule === 'points' && cur.pointsCost !== cost && (cur.entries ?? []).length) fail('raffle_cost_locked');
       if (cur.rule === 'points' && r.rule !== 'points' && (cur.entries ?? []).length) fail('raffle_has_entries');
-      Object.assign(cur, { prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, ...ticks });
+      if (cur.rule === 'discord' && (cur.posts ?? []).length && (r.rule !== 'discord' || chan !== cur.channel)) fail(r.rule !== 'discord' ? 'raffle_has_entries' : 'discord_channel_locked');
+      Object.assign(cur, { prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, channel: chan, ...ticks });
       return id;
     });
   }
@@ -691,7 +706,10 @@ export class DemoBackend {
       const r = (s.raffles ?? []).find((x) => x.id === id);
       if (!r) return fail('no_raffle');
       if (r.ended) fail('raffle_ended');
+      if (r.rule === 'discord' && r.draws.length) fail('raffle_one_winner');
       if (!r.entriesClosed) r.entriesClosed = Date.now();   // the first draw closes entries
+      // A Discord raffle goes on stream at its draw (migration 20261224100000).
+      if (r.rule === 'discord') (s.raffles ?? []).forEach((x) => { x.onStream = x.id === r.id; });
       const all = this.rafflePool(s, r);
       const left = this.raffleCanWin(s, r);
       if (!left.length) return fail('raffle_empty');
@@ -710,8 +728,8 @@ export class DemoBackend {
     return {
       id: r.id, prize: r.prize, sponsor: r.sponsor, rule: r.rule, hours: r.minHours, cost: r.pointsCost ?? null,
       phase: last ? 'drawn' : r.entriesClosed ? 'closed' : 'open', count: pool.length,
-      entries: r.rule === 'points' ? pool.map((name) => ({ name, at: r.entryAt?.[name] ?? r.at })).sort((a, b) => b.at - a.at).slice(0, 150) : [],
-      sample: r.rule === 'points' ? [] : [...pool].sort(() => Math.random() - 0.5).slice(0, 80),
+      entries: r.rule === 'points' || r.rule === 'discord' ? pool.map((name) => ({ name, at: r.entryAt?.[name] ?? r.at })).sort((a, b) => b.at - a.at).slice(0, 150) : [],
+      sample: r.rule === 'points' || r.rule === 'discord' ? [] : [...pool].sort(() => Math.random() - 0.5).slice(0, 80),
       winners: r.draws.map((d) => d.name),
       draw: last ? { id: last.id, name: last.name, at: last.at, shownAt: last.shownAt ?? last.at, entrants: last.entrants ?? [last.name], total: last.total } : null,
     };
@@ -1343,12 +1361,27 @@ export class DemoBackend {
       case 'mod_raffles': return this.rafflesFor(this.load());
       case 'mod_raffle_count': return this.raffleCanWin(this.load(), { ...raffleRule(a.p_rule, a.p_min_hours), includeMods: !!a.p_include_mods, allowPast: a.p_allow_past !== false }).length;
       case 'mod_raffle_save': return this.raffleSave(a.p_id == null ? null : Number(a.p_id), String(a.p_prize ?? ''), a.p_sponsor ?? null, a.p_rule, a.p_min_hours,
-        { includeMods: !!a.p_include_mods, allowPast: a.p_allow_past !== false, allowRepeat: !!a.p_allow_repeat }, a.p_points_cost);
+        { includeMods: !!a.p_include_mods, allowPast: a.p_allow_past !== false, allowRepeat: !!a.p_allow_repeat }, a.p_points_cost, a.p_discord_channel);
+      case 'mod_discord_decide': return this.mutate((s) => {
+        const r = (s.raffles ?? []).find((x) => (x.posts ?? []).some((p) => p.id === a.p_message));
+        const p = r?.posts?.find((x) => x.id === a.p_message);
+        if (!r || !p) return fail('discord_post_missing');
+        if (r.ended) fail('raffle_ended');
+        r.entries ??= []; r.entryAt ??= {};
+        if (a.p_ok) {
+          p.status = 'approved'; p.by = this.asMod ? 'modi' : 'icemanlucky';
+          if (!r.entries.includes(p.name)) { r.entries.push(p.name); r.entryAt[p.name] = Date.now(); }
+        } else {
+          if (r.draws.some((d) => d.name === p.name)) fail('discord_winner');
+          p.status = 'rejected'; p.by = this.asMod ? 'modi' : 'icemanlucky';
+          r.entries = r.entries.filter((n) => n !== p.name);
+        }
+      });
       case 'mod_raffle_entries': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         if (r.ended) fail('raffle_ended');
-        if (a.p_open) { if (r.draws.length) fail('raffle_drawn'); r.entriesClosed = null; } else r.entriesClosed ??= Date.now();
+        if (a.p_open) { if (r.draws.length) fail('raffle_drawn'); r.entriesClosed = null; if (r.rule === 'discord') r.onStream = false; } else r.entriesClosed ??= Date.now();
       });
       case 'mod_raffle_delete': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
@@ -1367,6 +1400,7 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         if (a.p_on && r.ended) fail('raffle_ended');
+        if (a.p_on && r.rule === 'discord' && !r.entriesClosed) fail('discord_entries_open');
         (s.raffles ?? []).forEach((x) => { if (x.id !== r.id) x.onStream = false; });
         r.onStream = !!a.p_on;
       });

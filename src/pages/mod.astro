@@ -149,6 +149,24 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       .rf-ticks { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 10px; }
       .rf-streamline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; min-height: 32px; }
       .rf-item.on-stream { box-shadow: inset 3px 0 0 var(--ice, #3FD0FF); padding-left: 14px; }
+      .rf-chan { display: flex; align-items: flex-end; gap: 6px; position: relative; }
+      .rf-chan .sr-only { left: 0; top: 0; }
+      /* Discord raffles: posts to approve */
+      .dc-posts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+      .dc-posts > li.dc-post { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px; border: 1px solid #1C2533; background: #0B1018; }
+      .dc-post.approved { border-color: #1F4D3A; }
+      .dc-post.rejected { opacity: .65; }
+      .dc-img { display: block; width: 120px; aspect-ratio: 1; background: #121A26; overflow: hidden; }
+      .dc-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .dc-none { display: grid; place-items: center; color: #7D8899; font-size: 13px; }
+      .dc-body { overflow-wrap: anywhere; }
+      .dc-acts { display: flex; flex-direction: column; gap: 6px; }
+      .dc-acts .btn-s { min-height: 44px; }
+      @media (max-width: 560px) {
+        .dc-posts > li.dc-post { grid-template-columns: 84px minmax(0, 1fr); }
+        .dc-img { width: 84px; }
+        .dc-acts { grid-column: 1 / -1; flex-direction: row; }
+      }
       /* Vote round level (Ușor / Mediu / Greu): one pressed at a time. */
       .lv-row { align-items: center; gap: 8px; margin-top: 4px; }
       .lv-label { font-size: 13px; color: var(--tx2); margin-right: 4px; }

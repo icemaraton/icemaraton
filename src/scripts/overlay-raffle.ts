@@ -24,6 +24,7 @@ const setHtml = (e: HTMLElement, html: string) => { if (e.dataset.html !== html)
 const rewardTitle = (prize: string) => { const t = `Tombolă: ${prize.trim()}`; return t.length > 45 ? `${t.slice(0, 44).trimEnd()}…` : t; };
 const ruleLine = (r: RaffleStage) => r.rule === 'points'
   ? `Puncte de canal: <b>${esc(rewardTitle(r.prize))}</b> · <b>${esc(new Intl.NumberFormat('ro-RO').format(r.cost ?? 0))}</b> puncte`
+  : r.rule === 'discord' ? 'Intră pe <b>Discord</b>: o imagine și un text'
   : r.rule === 'subs' ? 'Intră <b>abonații</b> de pe icemanlucky.ro'
   : r.rule === 'hours' ? `Intră cine are <b>${esc(String(r.hours ?? '').replace('.', ','))} ore privite</b>`
   : 'Intră toți de pe <b>icemanlucky.ro</b>';
@@ -218,7 +219,8 @@ export function rafflePanel(el: HTMLElement, calm: boolean, sound: OverlaySound)
       if (lastCount >= 0 && next.count > lastCount) { countB.classList.remove('bump'); void countB.offsetWidth; countB.classList.add('bump'); }
       lastCount = next.count;
     }
-    const pool = next.rule === 'points' ? next.entries.map((e) => e.name) : next.sample;
+    const listed = next.rule === 'points' || next.rule === 'discord';
+    const pool = listed ? next.entries.map((e) => e.name) : next.sample;
     names = pool.length ? shuffle(pool) : [];
 
     if (next.phase === 'open') {
@@ -226,7 +228,7 @@ export function rafflePanel(el: HTMLElement, calm: boolean, sound: OverlaySound)
       refreshFlakes();
       empty.hidden = pool.length > 0;
       setHtml(foot, `<span class="rf-rule">${ruleLine(next)}</span>`);
-      if (next.rule === 'points') {
+      if (listed) {
         // Entrants not seen yet drop in, oldest first (not on the first look at this raffle).
         const fresh = next.entries.filter((e) => !known.has(e.name)).reverse();
         fresh.forEach((e) => known.add(e.name));

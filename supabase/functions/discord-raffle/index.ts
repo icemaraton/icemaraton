@@ -1,0 +1,162 @@
+// Discord raffles (migration 20261224100000). Every 15 s (pg_cron → pg_net), while a Discord raffle is
+// open or the bot has something to send:
+//   1. reads the new posts in each open raffle's channel and sends them to discord_raffle_posts()
+//      (one image + some text = valid; the database decides pending / duplicate / invalid);
+//   2. copies each valid post's image to Storage (bucket raffle-discord), since Discord's links expire;
+//   3. does what the outbox says: reactions (👀 ✅ ❌) and messages (entries closed, the winner).
+// The bot token is the Edge Function secret DISCORD_BOT_TOKEN. In the Discord Developer Portal the bot
+// needs «Message Content Intent» on; in the channel: View Channel, Read Message History, Add Reactions,
+// Send Messages. During «Mod test» the database gives it nothing to do.
+// Deployed with verify_jwt = false; the cron call is checked with x-cron-secret.
+
+import { admin, json, safeEqual } from '../_shared/twitch.ts';
+
+const API = 'https://discord.com/api/v10';
+const MAX_IMAGE = 8 * 1024 * 1024;
+const MAX_SIDE = 900;          // the copy is resized by Discord's media proxy, enough for /mod
+const PAGES = 5;               // up to 500 new posts per channel per run
+
+interface Attachment { id: string; url: string; proxy_url?: string; content_type?: string; width?: number; height?: number; size?: number; filename?: string }
+interface Message {
+  id: string; type: number; content: string; timestamp: string;
+  author: { id: string; username: string; global_name?: string | null; bot?: boolean };
+  attachments: Attachment[];
+}
+interface Plan {
+  test: boolean; cron_secret: string;
+  raffles: { id: number; channel: string; guild: string | null; cursor: string }[];
+  outbox: { id: number; channel: string; kind: 'react' | 'unreact' | 'say'; message: string | null; emoji: string | null; content: string | null; mention: string | null }[];
+}
+
+class DiscordError extends Error {
+  constructor(public code: string, public retryAfter = 0) { super(code); }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+Deno.serve(async (req) => {
+  const db = admin();
+  const { data, error } = await db.rpc('discord_raffle_plan');
+  if (error) return json({ error: error.message }, 500);
+  const plan = data as Plan;
+  if (!safeEqual(req.headers.get('x-cron-secret') ?? '', plan.cron_secret ?? '')) return json({ error: 'forbidden' }, 403);
+  if (plan.test) return json({ skipped: 'test' });
+
+  const token = Deno.env.get('DISCORD_BOT_TOKEN');
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(API + path, {
+      method,
+      headers: { Authorization: `Bot ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}), 'User-Agent': 'DiscordBot (https://icemanlucky.ro, 1)' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 429) {
+      const j = await res.json().catch(() => ({}));
+      throw new DiscordError('rate_limited', Math.ceil((Number(j?.retry_after) || 1) * 1000));
+    }
+    if (res.status === 401) throw new DiscordError('bad_token');
+    if (res.status === 403) throw new DiscordError('no_access');
+    if (res.status === 404) throw new DiscordError('not_found');
+    if (!res.ok) throw new DiscordError(`http_${res.status}`);
+    return res.status === 204 ? null : res.json();
+  };
+
+  // Without a token, or without the Message Content intent (posts would read as empty), read nothing.
+  let readError: string | null = null;
+  if (!token) readError = 'no_token';
+  else if (plan.raffles.length) {
+    try {
+      const app = await call('GET', '/applications/@me');
+      const flags = Number(app?.flags) || 0;
+      if (!(flags & (1 << 18)) && !(flags & (1 << 19))) readError = 'no_intent';
+    } catch (e) { readError = e instanceof DiscordError ? e.code : 'network'; }
+  }
+
+  const report: Record<string, unknown> = {};
+  for (const r of plan.raffles) {
+    if (readError) { await db.rpc('discord_raffle_posts', { p_raffle: r.id, p_cursor: r.cursor, p_posts: [], p_error: readError }); continue; }
+    let cursor = r.cursor, guild = r.guild, err: string | null = null;
+    const posts: unknown[] = [];
+    try {
+      if (!guild) guild = (await call('GET', `/channels/${r.channel}`))?.guild_id ?? null;
+      for (let page = 0; page < PAGES; page++) {
+        const list = (await call('GET', `/channels/${r.channel}/messages?after=${cursor}&limit=100`)) as Message[];
+        if (!list.length) break;
+        list.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+        for (const m of list) {
+          cursor = m.id;
+          if (m.author?.bot || (m.type !== 0 && m.type !== 19)) continue;   // plain posts and replies only
+          posts.push(await toPost(db, r.id, m));
+        }
+        if (list.length < 100) break;
+      }
+    } catch (e) {
+      err = e instanceof DiscordError ? e.code : 'network';
+      if (err === 'rate_limited') err = null;   // try again next run, from where it stopped
+    }
+    const { data: res } = await db.rpc('discord_raffle_posts', { p_raffle: r.id, p_cursor: cursor, p_posts: posts, p_error: err, p_guild: guild });
+    report[r.id] = { read: posts.length, ...(res ?? {}), error: err };
+  }
+
+  // The outbox, in order; stop at a rate limit (the rest waits for the next run).
+  const done: { id: number; error?: string }[] = [];
+  let limited = false;
+  for (const o of plan.outbox) {
+    if (limited || !token) { done.push({ id: o.id, error: token ? 'rate_limited' : 'no_token' }); continue; }
+    try {
+      if (o.kind === 'say') {
+        await call('POST', `/channels/${o.channel}/messages`, {
+          content: o.content, allowed_mentions: { parse: [], users: o.mention ? [o.mention] : [] },
+        });
+      } else {
+        const path = `/channels/${o.channel}/messages/${o.message}/reactions/${encodeURIComponent(o.emoji ?? '')}/@me`;
+        try { await call(o.kind === 'react' ? 'PUT' : 'DELETE', path); }
+        catch (e) { if (!(e instanceof DiscordError && e.code === 'not_found' && o.kind === 'unreact')) throw e; }
+        await sleep(300);   // reactions: about 4 a second per channel
+      }
+      done.push({ id: o.id });
+    } catch (e) {
+      const code = e instanceof DiscordError ? e.code : 'network';
+      // A deleted message can't get a reaction: nothing to retry.
+      if (code === 'not_found') done.push({ id: o.id });
+      else { done.push({ id: o.id, error: code }); if (code === 'rate_limited') limited = true; }
+    }
+  }
+  if (done.length) await db.rpc('discord_outbox_done', { p: done });
+  return json({ raffles: report, outbox: done.length, readError });
+});
+
+/** One message → the post the database expects; a valid one gets its image copied to Storage. */
+async function toPost(db: ReturnType<typeof admin>, raffle: number, m: Message) {
+  const text = (m.content ?? '').trim();
+  const images = (m.attachments ?? []).filter((a) => (a.content_type ?? '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(a.filename ?? ''));
+  const valid = text.length > 0 && images.length === 1 && m.attachments.length === 1;
+  let image: string | null = null;
+  if (valid) image = await copyImage(db, raffle, m.id, images[0]).catch(() => null);
+  return {
+    id: m.id, author_id: m.author.id, login: m.author.username, name: m.author.global_name || m.author.username,
+    body: text.slice(0, 1000), image, at: m.timestamp, valid,
+  };
+}
+
+async function copyImage(db: ReturnType<typeof admin>, raffle: number, messageId: string, a: Attachment): Promise<string | null> {
+  // A smaller copy through Discord's media proxy (webp); the original if that fails.
+  const w = a.width ?? 0, h = a.height ?? 0;
+  const k = w && h ? Math.min(1, MAX_SIDE / Math.max(w, h)) : 1;
+  const sized = a.proxy_url && w && h
+    ? `${a.proxy_url}${a.proxy_url.includes('?') ? '&' : '?'}format=webp&width=${Math.round(w * k)}&height=${Math.round(h * k)}`
+    : null;
+  let res: Response | null = null;
+  for (const url of [sized, a.url].filter(Boolean) as string[]) {
+    const r = await fetch(url).catch(() => null);
+    if (r?.ok && (r.headers.get('content-type') ?? '').startsWith('image/')) { res = r; break; }
+  }
+  if (!res) return null;
+  const type = (res.headers.get('content-type') ?? 'image/webp').split(';')[0];
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.byteLength > MAX_IMAGE) return null;
+  const ext = type === 'image/png' ? 'png' : type === 'image/jpeg' ? 'jpg' : type === 'image/gif' ? 'gif' : 'webp';
+  const path = `${raffle}/${messageId}.${ext}`;
+  const { error } = await db.storage.from('raffle-discord').upload(path, bytes, { contentType: type, upsert: true });
+  if (error) return null;
+  return db.storage.from('raffle-discord').getPublicUrl(path).data.publicUrl;
+}

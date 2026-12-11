@@ -44,7 +44,7 @@ export interface Bingo {
 
 /** The raffle on stream (part 'raffle', OBS piece «Tragerea la sorți»; migration 20261221100000). */
 export interface RaffleStage {
-  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points'; hours: number | null; cost: number | null;
+  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; hours: number | null; cost: number | null;
   /** open: entries open · closed: waiting for the draw · drawn: a winner is on screen */
   phase: 'open' | 'closed' | 'drawn';
   count: number;

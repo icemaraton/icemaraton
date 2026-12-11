@@ -104,6 +104,16 @@ const errors: Record<string, string> = {
   raffle_not_points: 'Tombola nu e cu puncte.',
   raffle_entries_closed: 'Înscrieri închise.',
   raffle_missing: 'Tombola nu mai există. Reîncarcă pagina.',
+  raffle_not_discord: 'Tombola nu e pe Discord.',
+  bad_discord_channel: 'ID-ul canalului: doar cifre.',
+  discord_channel_busy: 'Canalul are deja o tombolă deschisă.',
+  discord_channel_locked: 'Sunt postări: canalul rămâne.',
+  discord_post_missing: 'Postarea nu mai există. Reîncarcă pagina.',
+  discord_post_invalid: 'Postarea asta nu contează.',
+  discord_has_entry: 'Are deja o postare pe listă.',
+  discord_winner: 'A câștigat: rămâne pe listă.',
+  discord_entries_open: 'Pe stream doar la extragere.',
+  raffle_one_winner: 'Un singur câștigător.',
   bad_test_amount: 'Sumă nevalidă.',
   test_backup_missing: 'Copia lipsește. Scrie-i lui barsmin.',
   not_eur: 'Se adună doar donațiile în euro.',
@@ -263,10 +273,13 @@ const toLocal = (iso: string | null) => {
 
 // ---- State ----
 interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string }
-interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
+interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null }
+interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number;
   on_stream?: boolean; ended_at?: string | null;
+  discord_channel?: string | null; discord_guild?: string | null; discord_error?: string | null; discord_read_at?: string | null;
+  posts?: DiscordPost[] | null; posts_pending?: number;
   draws: { id: number; login: string; drawn_at: string; drawn_by: string | null; given_at: string | null; total: number | null }[] }
 interface Challenge { id: number; title: string; level: string; category: string; status: string; scheduled_for: string | null }
 let S: {
@@ -757,7 +770,8 @@ function waiting(id: string): { n: number; warn?: boolean } {
     case 'vot': return { n: S.suggestions.length + S.scheduled.length };
     case 'premii': return { n: S.due.due.length };
     case 'sarcini': return { n: S.tasks?.pending ?? 0 };
-    case 'tombola': return { n: S.raffles.filter((r) => !r.ended_at && r.reward_error && r.reward_error !== 'test').length };
+    case 'tombola': return { n: S.raffles.filter((r) => !r.ended_at).reduce((a, r) => a + (r.reward_error && r.reward_error !== 'test' ? 1 : 0)
+      + (r.discord_error ? 1 : 0) + (r.posts_pending ?? 0), 0) };
     case 'bingo': return { n: S.bingo?.status.winners.length && !S.bingo.status.draws.length ? S.bingo.status.winners.length : 0 };
     case 'cronometru': return { n: S.status && !S.status.broadcaster_connected ? 1 : 0, warn: true };
     case 'de-facut': return { n: streamerTasks().length };
@@ -1050,6 +1064,11 @@ function crowdBtn(a: string, label: string, n: number, ok: string) {
 let trickle = 0, trickleFor = 0;
 function raffleSimHtml(r: Raffle): string {
   if (!S.test || r.ended_at) return '';
+  if (r.rule === 'discord') {
+    if (r.entries_closed_at) return '';
+    const post = (n: number) => `<button class="btn-ghost" data-act="testDiscord" data-id="${r.id}" data-n="${n}">+${n} ${n === 1 ? 'postare' : 'postări'} de test</button>`;
+    return simBox(`${post(1)}${post(10)}${post(25)}`);
+  }
   if (r.rule !== 'points') {
     return r.entries_closed_at ? '' : simBox(crowdBtn('crowd', '+25 spectatori de test', 25, '+25 spectatori.'),
       '');
@@ -1304,6 +1323,7 @@ const fmtHours = (h: number | null) => (h === null ? '' : String(h).replace('.',
 function ruleLabel(rule: string, h: number | null): string {
   const n = Number(h), de = Number.isInteger(n) && (n % 100 === 0 || n % 100 >= 20) ? 'de ' : '';
   if (rule === 'points') return 'Cu puncte de canal';
+  if (rule === 'discord') return 'Cine postează pe Discord';
   return rule === 'subs' ? 'Doar abonații' : rule === 'hours' ? `Minim ${fmtHours(h)} ${n === 1 ? 'oră' : de + 'ore'} privite` : 'Toți cei conectați';
 }
 const RAFFLE_HELP = 'Gratuită. Streamerul nu e pe listă. O singură tombolă pe stream.';
@@ -1318,7 +1338,8 @@ function raffleTicks(prefix: string, r?: Raffle): string {
 }
 const isOn = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.checked ?? false;
 const raffleTickArgs = (prefix: string) => ({ p_include_mods: isOn(`${prefix}Mods`), p_allow_past: isOn(`${prefix}Past`), p_allow_repeat: isOn(`${prefix}Repeat`),
-  p_points_cost: val(`${prefix}Rule`) === 'points' ? Math.round(Number(val(`${prefix}Cost`))) || null : null });
+  p_points_cost: val(`${prefix}Rule`) === 'points' ? Math.round(Number(val(`${prefix}Cost`))) || null : null,
+  p_discord_channel: val(`${prefix}Rule`) === 'discord' ? val(`${prefix}Chan`).trim() || null : null });
 /** After a raffle change: put / take its channel-points reward on Twitch (Edge Function raffle-reward). */
 async function syncRewards() {
   if (demoApi) return;
@@ -1326,22 +1347,26 @@ async function syncRewards() {
   void load();
 }
 const raffleTickNote = (r: Raffle) => [r.include_mods ? 'cu moderatori' : '', r.allow_past_winners === false ? 'fără câștigătorii altor tombole' : '', r.allow_repeat ? 'se poate câștiga de mai multe ori' : ''].filter(Boolean).map((x) => ` · ${x}`).join('');
-function raffleRuleFields(prefix: string, rule: string, hours: number | null, locked: boolean, cost: number | null = null, costLocked = false): string {
+function raffleRuleFields(prefix: string, rule: string, hours: number | null, locked: boolean, cost: number | null = null, costLocked = false, chan: string | null = null, chanLocked = false): string {
   return `<label class="inline">Cine intră<select class="field" id="${prefix}Rule" data-raffle-rule="${prefix}"${locked ? ' disabled' : ''}>
       <option value="all"${rule === 'all' ? ' selected' : ''}>Toți cei conectați</option>
       <option value="subs"${rule === 'subs' ? ' selected' : ''}>Doar abonații</option>
       <option value="hours"${rule === 'hours' ? ' selected' : ''}>Minim … ore privite</option>
-      <option value="points"${rule === 'points' ? ' selected' : ''}>Cu puncte de canal</option></select></label>
+      <option value="points"${rule === 'points' ? ' selected' : ''}>Cu puncte de canal</option>
+      <option value="discord"${rule === 'discord' ? ' selected' : ''}>Cine postează pe Discord</option></select></label>
     <label class="inline rf-hours"${rule === 'hours' ? '' : ' hidden'}>Ore privite<input class="field" type="number" inputmode="decimal" id="${prefix}Hours" data-raffle-rule="${prefix}" min="0.5" max="2000" step="0.5" value="${esc(hours ?? 5)}"${locked ? ' disabled' : ''}></label>
-    <label class="inline rf-cost"${rule === 'points' ? '' : ' hidden'}>Puncte<input class="field" type="number" inputmode="numeric" id="${prefix}Cost" min="1" max="1000000" step="1" value="${esc(cost ?? 1000)}"${locked || costLocked ? ' disabled' : ''}></label>`;
+    <label class="inline rf-cost"${rule === 'points' ? '' : ' hidden'}>Puncte<input class="field" type="number" inputmode="numeric" id="${prefix}Cost" min="1" max="1000000" step="1" value="${esc(cost ?? 1000)}"${locked || costLocked ? ' disabled' : ''}></label>
+    <span class="rf-chan"${rule === 'discord' ? '' : ' hidden'}><label class="inline">Canal Discord (ID)<input class="field" inputmode="numeric" id="${prefix}Chan" maxlength="22" placeholder="ex: 1234567890123456789" value="${esc(chan ?? '')}"${locked || chanLocked ? ' disabled' : ''}></label>${tip('Discord: Setări → Avansat → Mod dezvoltator. Apoi click dreapta pe canal → Copiază ID-ul.')}</span>`;
 }
 /** Which extra field a rule needs: hours watched, or the points cost. */
 function raffleRuleExtras(prefix: string) {
   const rule = val(`${prefix}Rule`);
   const hrs = document.getElementById(`${prefix}Hours`)?.closest('label');
   const cost = document.getElementById(`${prefix}Cost`)?.closest('label');
+  const chan = document.getElementById(`${prefix}Chan`)?.closest<HTMLElement>('.rf-chan');
   if (hrs) hrs.hidden = rule !== 'hours';
   if (cost) cost.hidden = rule !== 'points';
+  if (chan) chan.hidden = rule !== 'discord';
 }
 const REWARD_ERRORS: Record<string, string> = {
   no_scope: 'Streamerul reconectează contul (STREAMER → Start).',
@@ -1359,6 +1384,36 @@ function rewardState(r: Raffle): string {
   if (r.reward_error) return `<p class="callout bad" style="margin:10px 0 0">${esc(REWARD_ERRORS[r.reward_error] ?? `Twitch a refuzat (${r.reward_error}).`)}</p>`;
   return `<p style="margin:10px 0 0"><span class="pill warn">Se pune pe Twitch…</span> ${who}</p>`;
 }
+const DISCORD_ERRORS: Record<string, string> = {
+  no_token: 'Lipsește tokenul botului (secretul DISCORD_BOT_TOKEN în Supabase).',
+  no_intent: 'Botul nu are Message Content Intent (Discord Developer Portal → Bot).',
+  no_access: 'Botul nu vede canalul. Dă-i: View Channel, Read Message History, Add Reactions, Send Messages.',
+  not_found: 'Canalul nu există. Verifică ID-ul.',
+  bad_token: 'Tokenul botului e greșit.',
+  network: 'Discord nu răspunde. Se reîncearcă singur.',
+};
+/** Discord raffles: the bot's state and the posts to approve (owner, 11 Dec 2026: moderators approve each one). */
+function discordState(r: Raffle): string {
+  const posts = r.posts ?? [];
+  const pending = posts.filter((p) => p.status === 'pending'), decided = posts.filter((p) => p.status !== 'pending');
+  const link = (p: DiscordPost) => r.discord_guild && !p.id.startsWith('test-') ? ` <a href="https://discord.com/channels/${esc(r.discord_guild)}/${esc(r.discord_channel ?? '')}/${esc(p.id)}" target="_blank" rel="noopener">Discord</a>` : '';
+  const card = (p: DiscordPost) => `<li class="dc-post ${p.status}">
+      ${p.image ? `<a class="dc-img" href="${esc(p.image)}" target="_blank" rel="noopener"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : '<span class="dc-img dc-none">fără imagine</span>'}
+      <div class="dc-text"><strong>${esc(p.name)}</strong>${p.login && p.login !== p.name ? ` <span class="muted">@${esc(p.login)}</span>` : ''}<br>
+        <span class="dc-body">${esc(p.body ?? '')}</span><br><span class="muted">${when(p.at)}${link(p)}${p.by ? ` · ${p.status === 'approved' ? 'aprobată' : 'respinsă'} de ${esc(p.by)}` : ''}</span></div>
+      <div class="dc-acts">
+        ${p.status !== 'approved' ? `<button class="btn-primary btn-s" data-act="discordOk" data-id="${esc(p.id)}">Aprobă</button>` : ''}
+        ${p.status !== 'rejected' ? `<button class="btn-ghost btn-s" data-act="discordNo" data-id="${esc(p.id)}">Respinge</button>` : ''}
+      </div></li>`;
+  const approved = decided.filter((p) => p.status === 'approved').length;
+  const head = r.discord_error
+    ? `<p class="callout bad" style="margin:10px 0 0">${esc(DISCORD_ERRORS[r.discord_error] ?? `Discord: ${r.discord_error}`)}</p>`
+    : `<p style="margin:10px 0 0">${r.entries_closed_at ? '<span class="pill off">Înscrieri închise</span>' : r.discord_read_at ? '<span class="pill ok">Botul citește</span>' : '<span class="pill warn">Botul pornește…</span>'}
+        <strong>${fmtInt(pending.length)}</strong> de aprobat · <strong>${fmtInt(approved)}</strong> pe listă</p>`;
+  return `${head}
+    ${pending.length ? `<ul class="dc-posts">${pending.map(card).join('')}</ul>` : ''}
+    ${decided.length ? `<details class="more" style="margin-top:10px"><summary>Decise (${decided.length})</summary><ul class="dc-posts">${decided.map(card).join('')}</ul></details>` : ''}`;
+}
 function tombolaHtml(): string {
   const P = S.rafflePreview;
   const form = `<div class="fgrid">
@@ -1375,20 +1430,22 @@ function tombolaHtml(): string {
     const last = r.draws[r.draws.length - 1];
     const phase = drawn ? 'Câștigător pe ecran' : r.entries_closed_at ? 'Înscrieri închise' : 'Înscrieri deschise';
     return `<li class="rf-item${r.on_stream ? ' on-stream' : ''}" style="display:block">
-      <div class="rf-streamline">${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>` : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
+      <div class="rf-streamline">${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
+        : r.rule === 'discord' && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
+        : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
       <div class="fgrid">
         <label class="inline" style="flex:1 1 260px">Premiul<input class="field" id="rf${r.id}Prize" maxlength="120" value="${esc(r.prize)}"></label>
         <label class="inline" style="flex:1 1 200px">Premiul e de la<input class="field" id="rf${r.id}Sponsor" maxlength="60" value="${esc(r.sponsor ?? '')}" placeholder="opțional" autocomplete="off"></label>
-        ${raffleRuleFields(`rf${r.id}`, r.rule, r.min_hours, drawn, r.points_cost ?? null, !!r.on_twitch || (r.entries ?? 0) > 0)}
+        ${raffleRuleFields(`rf${r.id}`, r.rule, r.min_hours, drawn, r.points_cost ?? null, !!r.on_twitch || (r.entries ?? 0) > 0, r.discord_channel ?? null, (r.posts ?? []).length > 0)}
         <button class="btn-ghost" data-act="raffleSave" data-id="${r.id}">Salvează</button>
       </div>
       ${raffleTicks(`rf${r.id}`, r)}
       <p class="hint" style="margin:8px 0 0">${esc(ruleLabel(r.rule, r.min_hours))}${raffleTickNote(r)} · pot câștiga acum <strong>${fmtInt(r.pool)}</strong>${r.created_by ? ` · adăugată de ${esc(r.created_by)}` : ''}</p>
-      ${r.rule === 'points' ? rewardState(r) : ''}
+      ${r.rule === 'points' ? rewardState(r) : r.rule === 'discord' ? discordState(r) : ''}
       ${raffleSimHtml(r)}
       ${drawn ? `<p style="margin:10px 0 0">Câștigători: ${r.draws.map((d) => `<strong>${esc(d.login)}</strong> <span class="muted">(${when(d.drawn_at)}${d.given_at ? ', dat' : ''})</span>`).join(' · ')}</p>` : ''}
       <div class="row">
-        <button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>${drawn ? 'Trage încă un câștigător' : 'Trage la sorți'}</button>
+        ${drawn && r.rule === 'discord' ? '' : `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>${drawn ? 'Trage încă un câștigător' : 'Trage la sorți'}</button>`}
         ${!r.entries_closed_at ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="0">Închide înscrierile</button>` : ''}
         ${r.entries_closed_at && !drawn ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="1">Redeschide înscrierile</button>` : ''}
         ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
@@ -1621,7 +1678,7 @@ async function raffleCount() {
   const out = () => {
     const el = document.getElementById('rfCount');
     if (!el || S.rafflePreview?.key !== key) return;
-    el.innerHTML = rule === 'points' ? 'O intrare de persoană.'
+    el.innerHTML = rule === 'points' ? 'O intrare de persoană.' : rule === 'discord' ? 'O postare de persoană: o imagine și un text. O aprobați voi.'
       : S.rafflePreview.n === null ? 'Pe listă acum: —' : `Pe listă acum: <strong>${fmtInt(S.rafflePreview.n)}</strong>`;
   };
   if (S.rafflePreview?.key === key) return out();
@@ -2193,8 +2250,8 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   raffleEntries: (el) => {
     const open = el.dataset.open === '1';
     const rr = S.raffles.find((x) => x.id === Number(el.dataset.id));
-    if (!open && !ask(rr?.rule === 'points' ? 'Închizi înscrierile?' : 'Închizi înscrierile?')) return;
-    return call('mod_raffle_entries', { p_id: Number(el.dataset.id), p_open: open }, open ? 'Înscrierile sunt deschise: recompensa se pune pe Twitch.' : 'Înscrierile s-au închis.').then(() => void syncRewards());
+    if (!open && !ask('Închizi înscrierile?')) return;
+    return call('mod_raffle_entries', { p_id: Number(el.dataset.id), p_open: open }, open ? (rr?.rule === 'points' ? 'Înscrierile sunt deschise: recompensa se pune pe Twitch.' : 'Înscrierile sunt deschise.') : 'Înscrierile s-au închis.').then(() => void syncRewards());
   },
   raffleSync: () => { say('Se pune pe Twitch…'); void syncRewards(); },
   raffleStream: (el) => call('mod_raffle_stream', { p_id: Number(el.dataset.id), p_on: el.dataset.on === '1' }, el.dataset.on === '1' ? 'Tombola e pe stream.' : 'Scoasă de pe stream.'),
@@ -2207,11 +2264,16 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   raffleDraw: (el) => {
     const r = S.raffles.find((x) => x.id === Number(el.dataset.id));
     if (!r) return;
-    const closes = !r.entries_closed_at ? (r.rule === 'points' ? ' Înscrierile se închid.' : ' Înscrierile se închid.') : '';
-    return ask(`Tragi la sorți «${r.prize}»?${closes}`) &&
-      call('mod_raffle_draw', { p_id: r.id }, r.on_stream ? 'Tras.' : 'Tras. Tombola nu e pe stream.').then(() => { if (closes && r.rule === 'points') void syncRewards(); });
+    const closes = !r.entries_closed_at ? ' Înscrierile se închid.' : '';
+    const waitN = r.rule === 'discord' ? r.posts_pending ?? 0 : 0;
+    const wait = waitN ? ` ${waitN === 1 ? 'O postare neaprobată nu intră.' : `${waitN} postări neaprobate nu intră.`}` : '';
+    const onStream = r.rule === 'discord' && !r.on_stream ? ' Intră pe stream.' : '';
+    return ask(`Tragi la sorți «${r.prize}»?${closes}${wait}${onStream}`) &&
+      call('mod_raffle_draw', { p_id: r.id }, r.on_stream || r.rule === 'discord' ? 'Tras.' : 'Tras. Tombola nu e pe stream.').then(() => { if (closes && r.rule === 'points') void syncRewards(); });
   },
   raffleReplay: (el) => call('mod_raffle_replay', { p_draw: Number(el.dataset.id) }, 'Pe stream din nou.'),
+  discordOk: (el) => call('mod_discord_decide', { p_message: el.dataset.id, p_ok: true }, 'Aprobată.'),
+  discordNo: (el) => call('mod_discord_decide', { p_message: el.dataset.id, p_ok: false }, 'Respinsă.'),
   goalAdd: () => { editGoals().push({ title: '', threshold: '', sponsor: '', done: false, clip: '', when: '' }); render(); },
   // Milestone done from «De făcut»: the saved list with this one done, with its pasted link.
   goalQuick: (el) => {
@@ -2274,6 +2336,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
       if (a === 'act') say(x && (x.voted || x.picked) ? `Voturi: ${x.voted}. Linii: ${x.picked}.` : 'Nimic de făcut.');
     });
   },
+  testDiscord: (el) => call('mod_test_crowd', { p_action: 'discord_post', p: { n: Number(el.dataset.n) || 1, raffle: Number(el.dataset.id) } }, 'Postat.'),
   testEnter: (el) => call('mod_test_crowd', { p_action: 'raffle_enter', p: { n: Number(el.dataset.n) || 25, raffle: Number(el.dataset.id) } }, 'Intrați.')
     .then((x: any) => say(`${x?.raffleEntries ?? 0} înscriși.`)),
   testTrickle: async (el) => {
