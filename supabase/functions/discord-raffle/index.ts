@@ -1,4 +1,4 @@
-// Discord raffles (migrations 20261224100000, 20261225100000). Every 10 s (pg_cron → pg_net), while a Discord raffle is
+// Discord raffles (migrations 20261224100000, 20261225100000, 20261226100000). Every 10 s (pg_cron → pg_net), while a Discord raffle is
 // open or the bot has something to send:
 //   1. reads the new posts in each open raffle's channel and sends them to discord_raffle_posts()
 //      (one image + some text = valid; one message per person: the database has anything else deleted);
@@ -6,7 +6,9 @@
 //   3. removes everyone else's reactions in the channel's last 100 messages (owner, 11 Dec 2026: only the
 //      bot reacts there; members are denied Add Reactions on the channel, but Discord still lets them
 //      click a reaction that's already on a message);
-//   4. does what the outbox says: reactions (👀 ✅ ❌), messages (entries closed, the winner), deleting
+//   4. watches the posts that are waiting or approved (the last 100 messages every run, the whole channel
+//      every 2 minutes) and tells discord_raffle_sync() which were edited or deleted;
+//   5. does what the outbox says: reactions (👀 ✅ ❌), messages (entries closed, the winner), deleting
 //      messages that aren't allowed, editing its own (the rules).
 // The bot token is the Edge Function secret DISCORD_BOT_TOKEN. In the Discord Developer Portal the bot
 // needs «Message Content Intent» on; in the channel: View Channel, Read Message History, Add Reactions,
@@ -20,18 +22,19 @@ const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_SIDE = 900;          // the copy is resized by Discord's media proxy, enough for /mod
 const PAGES = 5;               // up to 500 new posts per channel per run
 const SWEEP_MAX = 25;          // reactions removed per channel per run (the rest next run)
+const SCAN_PAGES = 50;         // the full scan reads at most 5,000 messages
 
 interface Attachment { id: string; url: string; proxy_url?: string; content_type?: string; width?: number; height?: number; size?: number; filename?: string }
 interface Reaction { count: number; me: boolean; me_burst?: boolean; count_details?: { burst?: number; normal?: number }; emoji: { id: string | null; name: string | null } }
 interface Message {
-  id: string; type: number; content: string; timestamp: string;
+  id: string; type: number; content: string; timestamp: string; edited_timestamp?: string | null;
   author: { id: string; username: string; global_name?: string | null; bot?: boolean };
   attachments: Attachment[];
   reactions?: Reaction[];
 }
 interface Plan {
   test: boolean; cron_secret: string;
-  raffles: { id: number; channel: string; guild: string | null; cursor: string }[];
+  raffles: { id: number; channel: string; guild: string | null; cursor: string; scan: boolean; live: string[] }[];
   outbox: { id: number; channel: string; kind: 'react' | 'unreact' | 'say' | 'delete' | 'edit'; message: string | null; emoji: string | null; content: string | null; mention: string | null }[];
 }
 
@@ -101,17 +104,32 @@ Deno.serve(async (req) => {
       err = e instanceof DiscordError ? e.code : 'network';
       if (err === 'rate_limited') err = null;   // try again next run, from where it stopped
     }
-    let swept = 0;
+    // The latest 100 messages: for the reaction sweep and the watched posts.
+    let recent: Message[] | null = null, swept = 0;
     if (!err && botId) {
-      try { swept = await sweep(call, r.channel, botId); }
-      catch (e) {
-        const code = e instanceof DiscordError ? e.code : 'network';
-        if (code === 'no_access') err = 'no_manage';   // reads work, so it's the missing Manage Messages
-        else if (code !== 'rate_limited' && code !== 'not_found') err = code;
+      try { recent = (await call('GET', `/channels/${r.channel}/messages?limit=100`)) as Message[]; } catch { /* next run */ }
+      if (recent) {
+        try { swept = await sweep(call, r.channel, botId, recent); }
+        catch (e) {
+          const code = e instanceof DiscordError ? e.code : 'network';
+          if (code === 'no_access') err = 'no_manage';   // reads work, so it's the missing Manage Messages
+          else if (code !== 'rate_limited' && code !== 'not_found') err = code;
+        }
       }
     }
     const { data: res } = await db.rpc('discord_raffle_posts', { p_raffle: r.id, p_cursor: cursor, p_posts: posts, p_error: err, p_guild: guild });
-    report[r.id] = { read: posts.length, swept, ...(res ?? {}), error: err };
+    let sync: unknown = null;
+    if (recent) {
+      // The whole channel when it's due (or when it's under 100 messages anyway); else only the recent ones.
+      let seen = recent, full = recent.length < 100;
+      if (r.scan && !full) {
+        const all = await scanAll(call, r.channel).catch(() => null);
+        if (all) { seen = all; full = true; }
+      }
+      const changes = watched(r.live ?? [], seen, full);
+      if (changes.length || full) sync = (await db.rpc('discord_raffle_sync', { p_raffle: r.id, p_changes: changes, p_full: full })).data;
+    }
+    report[r.id] = { read: posts.length, swept, ...(res ?? {}), sync, error: err };
   }
 
   // The outbox, in order; stop at a rate limit (the rest waits for the next run).
@@ -149,9 +167,47 @@ Deno.serve(async (req) => {
 
 type Call = (method: string, path: string, body?: unknown) => Promise<any>;
 
+/** Every message in the channel, newest first (null if it has more than SCAN_PAGES pages). */
+async function scanAll(call: Call, channel: string): Promise<Message[] | null> {
+  const all: Message[] = [];
+  let before = '';
+  for (let page = 0; page < SCAN_PAGES; page++) {
+    const list = (await call('GET', `/channels/${channel}/messages?limit=100${before ? `&before=${before}` : ''}`)) as Message[];
+    all.push(...list);
+    if (list.length < 100) return all;
+    before = list.reduce((min, m) => (BigInt(m.id) < BigInt(min) ? m.id : min), list[0].id);
+  }
+  return null;
+}
+
+/** What happened to the watched posts: edited ones (the database compares the edit time) and deleted ones.
+ *  A post is known deleted only if the messages read cover it: the whole channel, or anything newer than
+ *  the oldest of the recent messages. */
+function watched(live: string[], seen: Message[], full: boolean) {
+  const byId = new Map(seen.map((m) => [m.id, m]));
+  const floor = seen.length ? seen.reduce((min, m) => (BigInt(m.id) < min ? BigInt(m.id) : min), BigInt(seen[0].id)) : null;
+  const changes: Record<string, unknown>[] = [];
+  for (const id of live) {
+    const m = byId.get(id);
+    if (m) {
+      if (m.edited_timestamp) changes.push({ id, kind: 'edited', edited: m.edited_timestamp, valid: isValid(m), body: (m.content ?? '').trim().slice(0, 1000) });
+    } else if (full || (floor !== null && BigInt(id) > floor)) {
+      changes.push({ id, kind: 'deleted' });
+    }
+  }
+  return changes;
+}
+
+/** One image and some text, nothing else. */
+function imagesOf(m: Message) {
+  return (m.attachments ?? []).filter((a) => (a.content_type ?? '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(a.filename ?? ''));
+}
+function isValid(m: Message) {
+  return (m.content ?? '').trim().length > 0 && imagesOf(m).length === 1 && (m.attachments ?? []).length === 1;
+}
+
 /** Removes every reaction in the channel's last 100 messages that isn't the bot's own. */
-async function sweep(call: Call, channel: string, botId: string): Promise<number> {
-  const list = (await call('GET', `/channels/${channel}/messages?limit=100`)) as Message[];
+async function sweep(call: Call, channel: string, botId: string, list: Message[]): Promise<number> {
   let removed = 0;
   for (const m of list) {
     for (const re of m.reactions ?? []) {
@@ -178,13 +234,12 @@ async function sweep(call: Call, channel: string, botId: string): Promise<number
 /** One message → the post the database expects; a valid one gets its image copied to Storage. */
 async function toPost(db: ReturnType<typeof admin>, raffle: number, m: Message) {
   const text = (m.content ?? '').trim();
-  const images = (m.attachments ?? []).filter((a) => (a.content_type ?? '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(a.filename ?? ''));
-  const valid = text.length > 0 && images.length === 1 && m.attachments.length === 1;
+  const valid = isValid(m);
   let image: string | null = null;
-  if (valid) image = await copyImage(db, raffle, m.id, images[0]).catch(() => null);
+  if (valid) image = await copyImage(db, raffle, m.id, imagesOf(m)[0]).catch(() => null);
   return {
     id: m.id, author_id: m.author.id, login: m.author.username, name: m.author.global_name || m.author.username,
-    body: text.slice(0, 1000), image, at: m.timestamp, valid,
+    body: text.slice(0, 1000), image, at: m.timestamp, valid, edited: m.edited_timestamp ?? null,
   };
 }
 

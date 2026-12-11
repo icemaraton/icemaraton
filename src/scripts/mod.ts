@@ -273,7 +273,7 @@ const toLocal = (iso: string | null) => {
 
 // ---- State ----
 interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string }
-interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null }
+interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null; edited?: string | null }
 interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number;
@@ -1401,7 +1401,7 @@ function discordState(r: Raffle): string {
   const card = (p: DiscordPost) => `<li class="dc-post ${p.status}">
       ${p.image ? `<a class="dc-img" href="${esc(p.image)}" target="_blank" rel="noopener"><img src="${esc(p.image)}" alt="" loading="lazy"></a>` : '<span class="dc-img dc-none">fără imagine</span>'}
       <div class="dc-text"><strong>${esc(p.name)}</strong>${p.login && p.login !== p.name ? ` <span class="muted">@${esc(p.login)}</span>` : ''}<br>
-        <span class="dc-body">${esc(p.body ?? '')}</span><br><span class="muted">${when(p.at)}${link(p)}${p.by ? ` · ${p.status === 'approved' ? 'aprobată' : 'respinsă'} de ${esc(p.by)}` : ''}</span></div>
+        <span class="dc-body">${esc(p.body ?? '')}</span><br><span class="muted">${when(p.at)}${p.edited ? ' · editată' : ''}${link(p)}${p.by ? ` · ${p.status === 'approved' ? 'aprobată' : 'respinsă'} de ${esc(p.by)}` : ''}</span></div>
       <div class="dc-acts">
         ${p.status !== 'approved' ? `<button class="btn-primary btn-s" data-act="discordOk" data-id="${esc(p.id)}">Aprobă</button>` : ''}
         ${p.status !== 'rejected' ? `<button class="btn-ghost btn-s" data-act="discordNo" data-id="${esc(p.id)}">Respinge</button>` : ''}
