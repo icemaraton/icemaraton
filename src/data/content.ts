@@ -51,6 +51,7 @@ export const defaultGoals: Goal[] = [
   ['1v1 Tournament – IML vs chat-ul cu reward', 3000],
   ['Mystery Object Challenge – cu ochii închiși, trebuie să identifici 10 obiecte din casă doar prin atingere', 3125],
   ['Challenge MEDIUM ales de chat', 3250],
+  ["Golden game – Duo cu finu' (iKLD)", 3500],
   ['Challenge MEDIUM ales de chat', 3750],
   ['ICEMANLUCKY AWARDS – gală live cu premii pentru comunitate, categorii amuzante, nominalizări și discursuri', 4000],
   ['One-Course MasterChef – prepari un fel de mâncare ales de chat pe care nu l-ai făcut niciodată', 4125],
