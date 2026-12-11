@@ -2,7 +2,7 @@
 // 02 Comunitatea, three rows read top to bottom:
 //   1. one band: Contribuția ta (time added, stats, badges with tooltips); the community goal was deleted (owner, 24 Nov)
 //   2. Legende: three equal panels (place 1 prism, 2/3/4 gold/silver/bronze, 5 grey)
-//   3. Fidelii
+//   3. Top viewers (was «Fidelii», renamed 11 Dec 2026 by the owner)
 // Names come through public_name() (moderation + opt-out, toggle at the bottom).
 import SectionHead from './SectionHead.astro';
 import { v, iff } from '../lib/ssr';
@@ -53,11 +53,11 @@ const small = `font-family: ${cond}; font-weight: 800; font-size: 13px; letter-s
     <div class="duo duo-one">
       <div class="panel">
         <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
-          <h3 class="h3">Fidelii</h3>
+          <h3 class="h3">Top viewers</h3>
           <span style={`font-family: ${cond}; font-weight: 800; font-size: 16px; letter-spacing: 0.08em; color: #8C97A8`}>ORE ÎN CHAT</span>
         </div>
         <p style="margin: 2px 0 0; font-size: 14px; color: #8C97A8">O zi = 30 de minute sau un check-in.</p>
-        <ol class="rows ly" aria-label="Fidelii" data-region="loyal" set:html={views.loyal(v)} />
+        <ol class="rows ly" aria-label="Top viewers" data-region="loyal" set:html={views.loyal(v)} />
         <p style="margin: 12px 0 0; font-size: 13px; color: #AEB8C7"><strong style="color: var(--ice)">Check-in:</strong> «Check-in ICEMARATON» pe Twitch îți ține seria.</p>
       </div>
     </div>

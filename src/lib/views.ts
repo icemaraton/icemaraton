@@ -345,7 +345,7 @@ function todayFeed(v: Vals): string {
 }
 
 function loyal(v: Vals): string {
-  if (!v.hasLoyal) return emptyRow('Primii fideli apar după prima oră în chat.');
+  if (!v.hasLoyal) return emptyRow('Lista apare după prima oră în chat.');
   return v.loyalRows.map((r, i) => `<li class="ly-item">
 <span class="rk" style="${rankStyle(i)}">${r.rank}</span>
 <span class="ly-who"><span class="nm">${esc(r.name)}</span>${r.streakText ? `<span class="ly-streak">${esc(r.streakText)}</span>` : ''}</span>
