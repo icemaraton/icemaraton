@@ -1,15 +1,16 @@
-// Discord raffles (migration 20261224100000). Every 15 s (pg_cron → pg_net), while a Discord raffle is
+// Discord raffles (migrations 20261224100000, 20261225100000). Every 10 s (pg_cron → pg_net), while a Discord raffle is
 // open or the bot has something to send:
 //   1. reads the new posts in each open raffle's channel and sends them to discord_raffle_posts()
-//      (one image + some text = valid; the database decides pending / duplicate / invalid);
+//      (one image + some text = valid; one message per person: the database has anything else deleted);
 //   2. copies each valid post's image to Storage (bucket raffle-discord), since Discord's links expire;
 //   3. removes everyone else's reactions in the channel's last 100 messages (owner, 11 Dec 2026: only the
 //      bot reacts there; members are denied Add Reactions on the channel, but Discord still lets them
 //      click a reaction that's already on a message);
-//   4. does what the outbox says: reactions (👀 ✅ ❌) and messages (entries closed, the winner).
+//   4. does what the outbox says: reactions (👀 ✅ ❌), messages (entries closed, the winner), deleting
+//      messages that aren't allowed, editing its own (the rules).
 // The bot token is the Edge Function secret DISCORD_BOT_TOKEN. In the Discord Developer Portal the bot
 // needs «Message Content Intent» on; in the channel: View Channel, Read Message History, Add Reactions,
-// Send Messages, Manage Messages (to remove reactions). During «Mod test» the database gives it nothing to do.
+// Send Messages, Manage Messages (to remove reactions and messages). During «Mod test» the database gives it nothing to do.
 // Deployed with verify_jwt = false; the cron call is checked with x-cron-secret.
 
 import { admin, json, safeEqual } from '../_shared/twitch.ts';
@@ -31,7 +32,7 @@ interface Message {
 interface Plan {
   test: boolean; cron_secret: string;
   raffles: { id: number; channel: string; guild: string | null; cursor: string }[];
-  outbox: { id: number; channel: string; kind: 'react' | 'unreact' | 'say'; message: string | null; emoji: string | null; content: string | null; mention: string | null }[];
+  outbox: { id: number; channel: string; kind: 'react' | 'unreact' | 'say' | 'delete' | 'edit'; message: string | null; emoji: string | null; content: string | null; mention: string | null }[];
 }
 
 class DiscordError extends Error {
@@ -123,6 +124,11 @@ Deno.serve(async (req) => {
         await call('POST', `/channels/${o.channel}/messages`, {
           content: o.content, allowed_mentions: { parse: [], users: o.mention ? [o.mention] : [] },
         });
+      } else if (o.kind === 'edit') {
+        await call('PATCH', `/channels/${o.channel}/messages/${o.message}`, { content: o.content, allowed_mentions: { parse: [] } });
+      } else if (o.kind === 'delete') {
+        await call('DELETE', `/channels/${o.channel}/messages/${o.message}`);   // already gone: not_found, done below
+        await sleep(300);
       } else {
         const path = `/channels/${o.channel}/messages/${o.message}/reactions/${encodeURIComponent(o.emoji ?? '')}/@me`;
         try { await call(o.kind === 'react' ? 'PUT' : 'DELETE', path); }
@@ -132,7 +138,7 @@ Deno.serve(async (req) => {
       done.push({ id: o.id });
     } catch (e) {
       const code = e instanceof DiscordError ? e.code : 'network';
-      // A deleted message can't get a reaction: nothing to retry.
+      // A deleted message can't get a reaction or be deleted again: nothing to retry.
       if (code === 'not_found') done.push({ id: o.id });
       else { done.push({ id: o.id, error: code }); if (code === 'rate_limited') limited = true; }
     }
