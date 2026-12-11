@@ -12,7 +12,7 @@ import { esc } from '../lib/views';
 import { FALLBACK_LINE, lineGroups, MAX_LINE, MIN_LINES } from '../data/content';
 import type { LineGroup } from '../data/types';
 import { overlayPieces } from '../data/content';
-import { fmtInt } from '../lib/format';
+import { fmtInt, count } from '../lib/format';
 
 const demo = new URLSearchParams(location.search).has('demo');
 let demoApi: DemoBackend | null = null;
@@ -76,6 +76,8 @@ const errors: Record<string, string> = {
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
+  bad_manual: 'Un nume pe rând, max 40 de caractere; șanse între 1 și 1.000.',
+  manual_too_many: 'Maxim 20.000 de șanse adăugate manual.',
   no_raffle: 'Tombola nu mai există. Reîncarcă pagina.',
   no_raffle_draw: 'Tragerea nu mai există. Reîncarcă pagina.',
   bad_prize_kind: 'Premiul nu a fost recunoscut. Reîncarcă pagina.',
@@ -279,6 +281,7 @@ interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all
   on_stream?: boolean; ended_at?: string | null;
   discord_channel?: string | null; discord_guild?: string | null; discord_error?: string | null; discord_read_at?: string | null;
   posts?: DiscordPost[] | null; posts_pending?: number;
+  chances?: number; manual?: { id: number; name: string; n: number; source: string | null; by: string | null; at: string }[];
   draws: { id: number; login: string; drawn_at: string; drawn_by: string | null; given_at: string | null; total: number | null }[] }
 interface Challenge { id: number; title: string; level: string; category: string; status: string; scheduled_for: string | null }
 let S: {
@@ -1403,6 +1406,51 @@ function discordState(r: Raffle): string {
     ${pending.length ? `<ul class="dc-posts">${pending.map(card).join('')}</ul>` : ''}
     ${decided.length ? `<details class="more" style="margin-top:10px"><summary>Decise (${decided.length})</summary><ul class="dc-posts">${decided.map(card).join('')}</ul></details>` : ''}`;
 }
+// Manual entries (owner, 11 Dec 2026): names from outside the site (other platforms, giveaways run
+// elsewhere). Each chance is one more row in the draw and adds to the person's Twitch/Discord entry.
+// Open until the first draw (migration 20261229100000).
+const manualOpen = new Set<number>();
+/** «nume», «nume, 3», «nume x3», «nume<TAB>3» → rows; the first bad line number otherwise. */
+function parseManual(text: string): { rows: { name: string; n: number }[] } | { bad: number } {
+  const rows: { name: string; n: number }[] = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    const m = t.match(/^(.*?)(?:\s*[,;\t]\s*|\s+[x×*]\s*)(\d{1,4})$/i);
+    const name = (m ? m[1] : t).trim().replace(/^@/, '');
+    const n = m ? Number(m[2]) : 1;
+    if (!name || name.length > 40 || n < 1 || n > 1000) return { bad: i + 1 };
+    rows.push({ name, n });
+  }
+  return { rows };
+}
+function raffleManualHtml(r: Raffle): string {
+  const list = r.manual ?? [];
+  const drawn = r.draws.length > 0;
+  if (drawn && !list.length) return '';
+  const total = list.reduce((t, m) => t + m.n, 0);
+  const names = new Set(list.map((m) => m.name.toLowerCase())).size;
+  const rows = list.map((m) => `<li><span class="grow"><strong>${esc(m.name)}</strong>${m.n > 1 ? ` ×${m.n}` : ''}
+      <span class="muted">${[m.source, m.by].filter(Boolean).map((x) => esc(x!)).join(' · ')}</span></span>
+      ${drawn ? '' : `<button class="btn-ghost btn-s" data-act="manualDel" data-id="${r.id}" data-row="${m.id}" aria-label="Scoate ${esc(m.name)}">Scoate</button>`}</li>`).join('');
+  return `<details class="more" data-manual="${r.id}"${manualOpen.has(r.id) ? ' open' : ''} style="margin-top:12px">
+    <summary>Adăugate manual${list.length ? ` · ${count(names, 'nume', 'nume')} · ${count(total, 'șansă', 'șanse')}` : ''}</summary>
+    ${drawn ? '' : `<label class="inline" style="display:block;margin-top:12px">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
+      <textarea class="field" id="rf${r.id}Manual" rows="4" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
+      <div class="row">
+        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
+        <button class="btn-ghost" data-act="manualAdd" data-id="${r.id}">Adaugă</button>
+        ${list.length ? `<button class="btn-ghost btn-danger" data-act="manualDel" data-id="${r.id}">Scoate toate</button>` : ''}
+      </div>`}
+    ${rows ? `<ul class="list" style="margin:10px 16px 14px;max-height:320px;overflow:auto">${rows}</ul>` : '<div style="height:14px"></div>'}
+  </details>`;
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target as HTMLElement;
+  if (!(d instanceof HTMLDetailsElement) || !d.dataset.manual) return;
+  if (d.open) manualOpen.add(Number(d.dataset.manual)); else manualOpen.delete(Number(d.dataset.manual));
+}, true);
 function tombolaHtml(): string {
   const P = S.rafflePreview;
   const form = `<div class="fgrid">
@@ -1429,8 +1477,9 @@ function tombolaHtml(): string {
         <button class="btn-ghost" data-act="raffleSave" data-id="${r.id}">Salvează</button>
       </div>
       ${raffleTicks(`rf${r.id}`, r)}
-      <p class="hint" style="margin:8px 0 0">${esc(ruleLabel(r.rule, r.min_hours))}${raffleTickNote(r)} · pot câștiga acum <strong>${fmtInt(r.pool)}</strong>${r.created_by ? ` · adăugată de ${esc(r.created_by)}` : ''}</p>
+      <p class="hint" style="margin:8px 0 0">${esc(ruleLabel(r.rule, r.min_hours))}${raffleTickNote(r)} · pot câștiga acum <strong>${fmtInt(r.pool)}</strong>${(r.chances ?? r.pool) > r.pool ? ` (${count(r.chances!, 'șansă', 'șanse')})` : ''}${r.created_by ? ` · adăugată de ${esc(r.created_by)}` : ''}</p>
       ${r.rule === 'points' ? rewardState(r) : r.rule === 'discord' ? discordState(r) : ''}
+      ${raffleManualHtml(r)}
       ${raffleSimHtml(r)}
       ${drawn ? `<p style="margin:10px 0 0">Câștigători: ${r.draws.map((d) => `<strong>${esc(d.login)}</strong> <span class="muted">(${when(d.drawn_at)}${d.given_at ? ', dat' : ''})</span>`).join(' · ')}</p>` : ''}
       <div class="row">
@@ -2234,6 +2283,20 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   raffleSave: (el) => {
     const id = el.dataset.id!, rule = val(`rf${id}Rule`);
     return call('mod_raffle_save', { p_id: Number(id), p_prize: val(`rf${id}Prize`), p_sponsor: val(`rf${id}Sponsor`), p_rule: rule, p_min_hours: rule === 'hours' ? Number(val(`rf${id}Hours`)) || null : null, ...raffleTickArgs(`rf${id}`) }, 'Tombola a fost salvată.').then((x: unknown) => { void syncRewards(); return x; });
+  },
+  manualAdd: (el) => {
+    const id = Number(el.dataset.id);
+    const p = parseManual((document.getElementById(`rf${id}Manual`) as HTMLTextAreaElement | null)?.value ?? '');
+    if ('bad' in p) return say(`Rândul ${p.bad}: max 40 de caractere, șanse între 1 și 1.000.`, true);
+    if (!p.rows.length) return say('Scrie cel puțin un nume.', true);
+    const n = p.rows.reduce((t, x) => t + x.n, 0);
+    manualOpen.add(id);
+    return call('mod_raffle_manual_add', { p_id: id, p_rows: p.rows, p_source: val(`rf${id}Source`) || null }, `Adăugat: ${count(n, 'șansă', 'șanse')}.`);
+  },
+  manualDel: (el) => {
+    const id = Number(el.dataset.id), row = el.dataset.row ? Number(el.dataset.row) : null;
+    if (row === null && !ask('Scoți toate numele adăugate manual?')) return;
+    return call('mod_raffle_manual_del', { p_id: id, p_row: row }, 'Scos.');
   },
   raffleDel: (el) => ask('Ștergi tombola?') && call('mod_raffle_delete', { p_id: Number(el.dataset.id) }, 'Tombola a fost ștearsă.').then(() => void syncRewards()),
   raffleEntries: (el) => {
