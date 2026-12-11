@@ -24,7 +24,7 @@ export function sponsorLineHtml(list: Sponsor[]): string {
   const slots = [...partners, ...Array.from({ length: Math.max(0, PARTNER_SLOTS - partners.length) }, () => null)];
   const row = `<div class="title-partners"><ul class="tp-list" aria-label="Sponsori">${slots.map((p) => `<li>${p
     ? `<a class="tp" href="${href(p)}"${track(p)} title="${esc(p.role ? `${p.name} · ${p.role}` : p.name)}">${p.logo ? `<img src="${esc(p.logo)}" alt="${esc(p.name)}" height="40" />` : `<span class="tp-empty"><span class="sr-only">${esc(p.name)}</span><span aria-hidden="true">${esc(p.name.toUpperCase())}</span></span>`}</a>`
-    : '<span class="tp"><span class="tp-empty"><span class="sr-only">Loc liber pentru un sponsor</span><span aria-hidden="true">LOGO</span></span></span>'}</li>`).join('')}</ul></div>`;
+    : '<span class="tp"><span class="tp-empty"><span class="sr-only">Sponsor</span><span aria-hidden="true">LOGO</span></span></span>'}</li>`).join('')}</ul></div>`;
   return `<div>${row}</div>`;
 }
 
@@ -39,7 +39,7 @@ export function partnerWallHtml(list: Sponsor[]): string {
     ${pSlots.map((p) => p ? `<a class="pw-tile ptile" href="${href(p)}"${track(p)}>
         ${p.logo ? `<span class="pw-logo"><img src="${esc(p.logo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="max-width: 80%; max-height: 44px; object-fit: contain" /></span>` : '<span class="pw-logo pw-empty">LOGO</span>'}
         <span class="pw-meta"><strong>${esc(p.name)}</strong><span>${esc(p.role ?? '')}</span></span>
-      </a>` : `<span class="pw-tile ptile"><span class="pw-logo pw-empty">LOGO</span><span class="pw-meta"><strong>Loc liber</strong><span>Sponsor</span></span></span>`).join('')}
+      </a>` : `<span class="pw-tile ptile"><span class="pw-logo pw-empty">LOGO</span><span class="pw-meta"><strong>Sponsor</strong><span></span></span></span>`).join('')}
   </div>
   <p class="pw-sub">Parteneri</p>
   <div class="stiles">${sSlots.map((s) => s

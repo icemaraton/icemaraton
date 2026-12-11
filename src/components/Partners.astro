@@ -1,7 +1,8 @@
 ---
 // Sponsorii ICEMARATON: one calm logo wall right under the hero. Every slot is shown,
 // the empty ones too (owner, 23 Nov: sponsors and viewers should see every place there is).
-// Two levels since 11 Dec 2026: Sponsori, then Parteneri (no main sponsor).
+// Two levels since 11 Dec 2026: Sponsori, then Parteneri (no main sponsor). No «join us» link:
+// the sponsors are decided, nobody joins mid-marathon (owner, 11 Dec 2026).
 // Logos are placeholders until the sponsors send files (src/data/site.ts).
 import { site } from '../data/site';
 import { demoSponsors } from '../data/demoSponsors';
@@ -15,6 +16,5 @@ import PartnerWall from './PartnerWall.astro';
 
     <div data-demo="pw-demo"><PartnerWall partners={site.partners} supporters={site.supporters} /></div>
     <template id="pw-demo"><PartnerWall partners={demoSponsors.partners} supporters={demoSponsors.supporters} demo /></template>
-    <p class="pw-join">Vrei să fii aici? <a href="/sponsori/">Vezi pachetele →</a></p>
   </div>
 </section>

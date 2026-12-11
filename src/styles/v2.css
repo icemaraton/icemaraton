@@ -187,9 +187,7 @@
 .pw-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 14px; }
 .pw-meta span { color: #8C97A8; }
 .pw-sub { margin: 16px 0 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #AEB8C7; }
-.pw-join { margin: 14px 0 0; font-size: 15px; color: #8C97A8; }
 .pw-demo { margin: 10px 0 0; font-size: 13px; color: #8C97A8; }
-.pw-join a { font-weight: 600; }
 /* «Cum adaugi timp»: rates left, calculator right. */
 .addtime { position: relative; padding: clamp(32px, 3.4cqi, 52px) 0; border-top: 1px solid #141A24; }
 .at-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px 36px; align-items: start; }

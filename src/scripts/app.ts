@@ -55,7 +55,7 @@ if (demo) {
 }
 let live: Live | null = null;
 let demoApi: DemoBackend | null = null;
-// /sponsori presentation: a visiting brand replaces the main partner; live sponsors stay out of the way.
+// /sponsori presentation: a visiting brand takes the first Sponsori slot (demo data).
 
 if (!demo) state.bingoPick = loadPick();
 
