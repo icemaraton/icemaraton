@@ -13,7 +13,7 @@ const socials: [string, string][] = [
   <div class="wrap" style="padding-top: 24px; padding-bottom: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; font-size: 14px; color: #8C97A8">
     <p style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px">
       <strong style="font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 20px; color: #F2F5FA">ICEMARATON</strong>
-      {socials.map(([label, href]) => <a href={href} style="min-height: 44px; display: inline-flex; align-items: center; color: #AEB8C7">{label}</a>)}
+      {socials.map(([label, href]) => <a href={href} target="_blank" rel="noopener" style="min-height: 44px; display: inline-flex; align-items: center; color: #AEB8C7">{label}</a>)}
     </p>
   </div>
 </footer>
