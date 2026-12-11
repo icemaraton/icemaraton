@@ -12,7 +12,7 @@ export const site = {
     donate: 'https://www.tipeeestream.com/icemanlucky/donation',
     youtube: '#',
     tiktok: '#',
-    instagram: '#',
+    instagram: 'https://www.instagram.com/icemanluckyofficial/',
     /** "Vezi clipul" links on completed challenges. */
     clip: '#',
   },
