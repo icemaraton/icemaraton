@@ -1389,6 +1389,7 @@ const DISCORD_ERRORS: Record<string, string> = {
   no_intent: 'Botul nu are Message Content Intent (Discord Developer Portal → Bot).',
   no_access: 'Botul nu vede canalul. Dă-i: View Channel, Read Message History, Add Reactions, Send Messages.',
   not_found: 'Canalul nu există. Verifică ID-ul.',
+  no_manage: 'Botul nu poate scoate reacțiile altora. Dă-i Manage Messages pe canal.',
   bad_token: 'Tokenul botului e greșit.',
   network: 'Discord nu răspunde. Se reîncearcă singur.',
 };

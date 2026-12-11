@@ -3,10 +3,13 @@
 //   1. reads the new posts in each open raffle's channel and sends them to discord_raffle_posts()
 //      (one image + some text = valid; the database decides pending / duplicate / invalid);
 //   2. copies each valid post's image to Storage (bucket raffle-discord), since Discord's links expire;
-//   3. does what the outbox says: reactions (👀 ✅ ❌) and messages (entries closed, the winner).
+//   3. removes everyone else's reactions in the channel's last 100 messages (owner, 11 Dec 2026: only the
+//      bot reacts there; members are denied Add Reactions on the channel, but Discord still lets them
+//      click a reaction that's already on a message);
+//   4. does what the outbox says: reactions (👀 ✅ ❌) and messages (entries closed, the winner).
 // The bot token is the Edge Function secret DISCORD_BOT_TOKEN. In the Discord Developer Portal the bot
 // needs «Message Content Intent» on; in the channel: View Channel, Read Message History, Add Reactions,
-// Send Messages. During «Mod test» the database gives it nothing to do.
+// Send Messages, Manage Messages (to remove reactions). During «Mod test» the database gives it nothing to do.
 // Deployed with verify_jwt = false; the cron call is checked with x-cron-secret.
 
 import { admin, json, safeEqual } from '../_shared/twitch.ts';
@@ -15,12 +18,15 @@ const API = 'https://discord.com/api/v10';
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_SIDE = 900;          // the copy is resized by Discord's media proxy, enough for /mod
 const PAGES = 5;               // up to 500 new posts per channel per run
+const SWEEP_MAX = 25;          // reactions removed per channel per run (the rest next run)
 
 interface Attachment { id: string; url: string; proxy_url?: string; content_type?: string; width?: number; height?: number; size?: number; filename?: string }
+interface Reaction { count: number; me: boolean; me_burst?: boolean; count_details?: { burst?: number; normal?: number }; emoji: { id: string | null; name: string | null } }
 interface Message {
   id: string; type: number; content: string; timestamp: string;
   author: { id: string; username: string; global_name?: string | null; bot?: boolean };
   attachments: Attachment[];
+  reactions?: Reaction[];
 }
 interface Plan {
   test: boolean; cron_secret: string;
@@ -61,11 +67,12 @@ Deno.serve(async (req) => {
   };
 
   // Without a token, or without the Message Content intent (posts would read as empty), read nothing.
-  let readError: string | null = null;
+  let readError: string | null = null, botId = '';
   if (!token) readError = 'no_token';
   else if (plan.raffles.length) {
     try {
       const app = await call('GET', '/applications/@me');
+      botId = String(app?.bot?.id ?? app?.id ?? '');
       const flags = Number(app?.flags) || 0;
       if (!(flags & (1 << 18)) && !(flags & (1 << 19))) readError = 'no_intent';
     } catch (e) { readError = e instanceof DiscordError ? e.code : 'network'; }
@@ -93,8 +100,17 @@ Deno.serve(async (req) => {
       err = e instanceof DiscordError ? e.code : 'network';
       if (err === 'rate_limited') err = null;   // try again next run, from where it stopped
     }
+    let swept = 0;
+    if (!err && botId) {
+      try { swept = await sweep(call, r.channel, botId); }
+      catch (e) {
+        const code = e instanceof DiscordError ? e.code : 'network';
+        if (code === 'no_access') err = 'no_manage';   // reads work, so it's the missing Manage Messages
+        else if (code !== 'rate_limited' && code !== 'not_found') err = code;
+      }
+    }
     const { data: res } = await db.rpc('discord_raffle_posts', { p_raffle: r.id, p_cursor: cursor, p_posts: posts, p_error: err, p_guild: guild });
-    report[r.id] = { read: posts.length, ...(res ?? {}), error: err };
+    report[r.id] = { read: posts.length, swept, ...(res ?? {}), error: err };
   }
 
   // The outbox, in order; stop at a rate limit (the rest waits for the next run).
@@ -124,6 +140,34 @@ Deno.serve(async (req) => {
   if (done.length) await db.rpc('discord_outbox_done', { p: done });
   return json({ raffles: report, outbox: done.length, readError });
 });
+
+type Call = (method: string, path: string, body?: unknown) => Promise<any>;
+
+/** Removes every reaction in the channel's last 100 messages that isn't the bot's own. */
+async function sweep(call: Call, channel: string, botId: string): Promise<number> {
+  const list = (await call('GET', `/channels/${channel}/messages?limit=100`)) as Message[];
+  let removed = 0;
+  for (const m of list) {
+    for (const re of m.reactions ?? []) {
+      const burst = re.count_details?.burst ?? 0, normal = re.count_details?.normal ?? re.count - burst;
+      const others = [normal - (re.me ? 1 : 0), burst - (re.me_burst ? 1 : 0)];
+      const emoji = encodeURIComponent(re.emoji.id ? `${re.emoji.name ?? '_'}:${re.emoji.id}` : re.emoji.name ?? '');
+      for (const type of [0, 1]) {
+        if (others[type] <= 0) continue;
+        const users = (await call('GET', `/channels/${channel}/messages/${m.id}/reactions/${emoji}?type=${type}&limit=100`)) as { id: string }[];
+        for (const u of users) {
+          if (u.id === botId) continue;
+          if (removed >= SWEEP_MAX) return removed;
+          try { await call('DELETE', `/channels/${channel}/messages/${m.id}/reactions/${emoji}/${u.id}`); }
+          catch (e) { if (!(e instanceof DiscordError && e.code === 'not_found')) throw e; }
+          removed++;
+          await sleep(300);
+        }
+      }
+    }
+  }
+  return removed;
+}
 
 /** One message → the post the database expects; a valid one gets its image copied to Storage. */
 async function toPost(db: ReturnType<typeof admin>, raffle: number, m: Message) {
