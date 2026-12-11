@@ -1156,7 +1156,6 @@ function tasksHtml(): string {
 // ---- Sponsori: every field a sponsor may need, logos uploaded to Storage --------------------
 // Two levels since 11 Dec 2026 (no main sponsor): 'partner' = Sponsor, 'supporter' = Partener.
 const SP_TIERS: [string, string, string][] = [['partner', 'Sponsor', 'Sponsori'], ['supporter', 'Partener', 'Parteneri']];
-const SP_SOCIALS: [string, string][] = [['website', 'Site'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['facebook', 'Facebook'], ['discord', 'Discord']];
 const spShownNow = (x: any) => {
   const now = Date.now();
   const from = x.visible_from ? Date.parse(x.visible_from) : null, until = x.visible_until ? Date.parse(x.visible_until) : null;
@@ -1175,7 +1174,6 @@ function sponsorsHtml(): string {
       x.show_site && !x.show_overlay ? '<span class="pill off">DOAR SITE</span>' : '',
       !x.show_site && x.show_overlay ? '<span class="pill off">DOAR OVERLAY</span>' : '',
       !spShownNow(x) ? '<span class="pill warn">ÎN AFARA PERIOADEI</span>' : '',
-      x.code ? `<span class="pill next">COD ${esc(x.code)}</span>` : '',
       !x.url ? '<span class="pill warn">FĂRĂ LINK</span>' : '',
       !x.logo_url ? '<span class="pill warn">FĂRĂ LOGO</span>' : '',
     ].join('');
@@ -1212,7 +1210,6 @@ function spFormHtml(x: any): string {
       <label class="inline sp-f">Nivel<select class="field" id="sp_tier">${SP_TIERS.map(([t, l]) => `<option value="${t}"${(x.tier ?? 'partner') === t ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       ${field('sp_name', 'Nume *', v('name'), 'maxlength="60" required')}
       ${field('sp_role', 'Ce susține (ex: Premii roată)', v('role'), 'maxlength="40"')}
-      ${area('sp_desc', 'Descriere scurtă, pentru vizitatori', v('description'), 280)}
     </div>
     <h3 class="h3s">Logo ${tip('SVG sau PNG alb, transparent, max. 2 MB.')}</h3>
     <div class="sp-logo-row">
@@ -1223,22 +1220,16 @@ function spFormHtml(x: any): string {
         ${field('sp_logo', 'sau link spre logo', v('logo_url'), 'placeholder="https://…" inputmode="url"')}
       </div>
     </div>
-    <h3 class="h3s">Link și ofertă</h3>
+    <h3 class="h3s">Link</h3>
     <div class="sp-grid">
       ${field('sp_url', 'Linkul unde vrea sponsorul vizitatorii', v('url'), 'placeholder="https://…" inputmode="url"')}
-      ${field('sp_cta', 'Textul butonului', v('cta'), 'placeholder="Vezi oferta" maxlength="30"')}
-      ${field('sp_code', 'Cod de reducere', v('code'), 'maxlength="30" style="text-transform:uppercase"')}
-      ${field('sp_code_note', 'Ce oferă codul (ex: 10% la periferice)', v('code_note'), 'maxlength="80"')}
-      <label class="inline sp-f">Oferta e valabilă până la<input class="field" type="datetime-local" id="sp_offer_until" value="${toLocal(x.offer_until ?? null)}"></label>
       <div class="sp-f sp-wide">${check('sp_utm', 'Etichete UTM la link', x.utm !== false)}</div>
     </div>
     <h3 class="h3s">Pe stream</h3>
     <div class="sp-grid">
-      ${field('sp_overlay_line', 'Linia de pe overlay (după «Cu sprijinul NUME ·»)', v('overlay_line'), 'maxlength="90" placeholder="ex: periferice cu 10% reducere, codul ICEMAN10"')}
+      ${field('sp_overlay_line', 'Linia de pe overlay (după «Cu sprijinul NUME ·»)', v('overlay_line'), 'maxlength="90" placeholder="ex: periferice cu 10% reducere"')}
       ${area('sp_talk', 'Ce spune streamerul (privat)', v('talking_points'), 600, 3)}
     </div>
-    <h3 class="h3s">Rețele</h3>
-    <div class="sp-grid">${SP_SOCIALS.map(([k, l]) => field(`sp_soc_${k}`, l, esc(x.socials?.[k] ?? ''), 'placeholder="https://…" inputmode="url"')).join('')}</div>
     <h3 class="h3s">Unde și când apare</h3>
     <div class="sp-grid">
       <div class="sp-f sp-wide">${check('sp_site', 'Pe site', x.show_site !== false)} ${check('sp_overlay', 'Pe overlay (linia sponsorului)', x.show_overlay !== false)}</div>
@@ -1301,10 +1292,8 @@ async function spUpload(file: File) {
 function spPayload(id: string) {
   const checked = (k: string) => (document.getElementById(k) as HTMLInputElement | null)?.checked ?? false;
   return {
-    id: id || null, tier: val('sp_tier'), name: val('sp_name'), role: val('sp_role'), description: val('sp_desc'), logo: val('sp_logo'),
-    url: val('sp_url'), cta: val('sp_cta'), code: val('sp_code'), codeNote: val('sp_code_note'), offerUntil: fromLocal(val('sp_offer_until')),
-    utm: checked('sp_utm'), overlayLine: val('sp_overlay_line'), talkingPoints: val('sp_talk'),
-    socials: Object.fromEntries(SP_SOCIALS.map(([k]) => [k, val(`sp_soc_${k}`)])),
+    id: id || null, tier: val('sp_tier'), name: val('sp_name'), role: val('sp_role'), logo: val('sp_logo'),
+    url: val('sp_url'), utm: checked('sp_utm'), overlayLine: val('sp_overlay_line'), talkingPoints: val('sp_talk'),
     site: checked('sp_site'), overlay: checked('sp_overlay'), from: fromLocal(val('sp_from')), until: fromLocal(val('sp_until')),
     contactName: val('sp_contact_name'), contactEmail: val('sp_contact_email'), contactPhone: val('sp_contact_phone'), notes: val('sp_notes'),
   };
@@ -1931,7 +1920,7 @@ function render() {
         return `<p class="muted" style="margin-top:0">Vârf de viewers în chat: <strong style="color:#F2F5FA">${fmt(R.peak_chatters)}</strong> · ore privite în total: <strong style="color:#F2F5FA">${fmt(R.watch_hours)}</strong> · strâns: <strong style="color:#F2F5FA">${fmt(R.raised)} €</strong>.</p>
         ${(R.sponsors ?? []).length ? `<ul class="list">${R.sponsors.map((x: any, i: number) => `<li style="align-items:flex-start">
           <span class="grow"><strong style="font-size:18px">${esc(x.sponsor)}</strong><br>
-          <span class="muted">Click-uri pe link: <strong style="color:#F2F5FA">${fmt(x.clicks)}</strong> · cod de reducere copiat: <strong style="color:#F2F5FA">${fmt(x.code_copies)}</strong> · coduri secrete: ${fmt(x.codes_shown)} afișate, <strong style="color:#F2F5FA">${fmt(x.code_claims)}</strong> revendicări · ore duble: ${fmt(x.double_hours)} (donat în ele: <strong style="color:#F2F5FA">${fmt(x.donated_in_hours)} €</strong>, vârf ${fmt(x.peak_in_hours)} viewers) · premii câștigate: ${fmt(x.wins)} · milestones: ${fmt(x.milestones_unlocked)} / ${fmt(x.milestones)}</span></span>
+          <span class="muted">Click-uri pe link: <strong style="color:#F2F5FA">${fmt(x.clicks)}</strong> · coduri secrete: ${fmt(x.codes_shown)} afișate, <strong style="color:#F2F5FA">${fmt(x.code_claims)}</strong> revendicări · ore duble: ${fmt(x.double_hours)} (donat în ele: <strong style="color:#F2F5FA">${fmt(x.donated_in_hours)} €</strong>, vârf ${fmt(x.peak_in_hours)} viewers) · premii câștigate: ${fmt(x.wins)} · milestones: ${fmt(x.milestones_unlocked)} / ${fmt(x.milestones)}</span></span>
           <button class="btn-ghost" data-act="copyReport" data-i="${i}">Copiază</button></li>`).join('')}</ul>` : '<p class="muted">Încă nimic de raportat.</p>'}`;
       })()}
     </section>`,
@@ -2146,7 +2135,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     if (!x) return;
     const n = (v: any) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('ro-RO'));
     const text = [`ICEMARATON · raport pentru ${x.sponsor}`, '',
-      `Click-uri pe linkul vostru: ${n(x.clicks)}`, `Cod de reducere copiat: ${n(x.code_copies)}`,
+      `Click-uri pe linkul vostru: ${n(x.clicks)}`,
       `Coduri secrete afișate pe stream: ${n(x.codes_shown)} · revendicate: ${n(x.code_claims)}`,
       `Ore duble oferite de voi: ${n(x.double_hours)} · donații în timpul lor: ${n(x.donated_in_hours)} € · vârf: ${n(x.peak_in_hours)} viewers în chat`,
       `Premii câștigate pe roată de la voi: ${n(x.wins)}`, `Milestones prezentate: ${n(x.milestones_unlocked)} deblocate din ${n(x.milestones)}`,

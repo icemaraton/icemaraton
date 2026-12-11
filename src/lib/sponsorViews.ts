@@ -15,9 +15,6 @@ export function visibleSponsors(list: Sponsor[] | null | undefined, now: number,
   return (list ?? []).filter((s) => s[where] && (s.from === null || s.from <= now) && (s.until === null || s.until > now));
 }
 
-/** The code is shown until the offer ends. */
-export const codeOf = (s: Sponsor | null, now: number) => (s?.code && (s.offerUntil === null || s.offerUntil > now) ? s.code : null);
-
 const track = (s: Sponsor) => (s.url ? ` data-track="${esc(s.name)}|click"` : '');
 const href = (s: Sponsor | null, fallback = '#') => esc(s?.url ?? fallback);
 
@@ -53,4 +50,4 @@ export function partnerWallHtml(list: Sponsor[]): string {
 }
 
 /** A string that changes when anything shown changes (to redraw only then). */
-export const sponsorKey = (list: Sponsor[], now: number) => JSON.stringify([list.map((s) => [s.id, s.name, s.logo, s.url, s.role, s.tier, s.description, s.cta])]);
+export const sponsorKey = (list: Sponsor[]) => JSON.stringify(list.map((s) => [s.id, s.name, s.logo, s.url, s.role, s.tier]));

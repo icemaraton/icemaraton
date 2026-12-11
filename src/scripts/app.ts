@@ -82,7 +82,7 @@ function drawSponsors() {
   if (!Array.isArray(data.sponsors)) return;
   const now = Date.now();
   const list = visibleSponsors(data.sponsors, now, 'site');
-  const key = sponsorKey(list, now);
+  const key = sponsorKey(list);
   if (key === sponsorDrawn) return;
   sponsorDrawn = key;
   const line = document.querySelector<HTMLElement>('.sponsor-line');

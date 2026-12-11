@@ -171,7 +171,6 @@ function renderReport() {
 <p style="margin:0;color:#AEB8C7">Cifre de exemplu.</p></section>
 <div class="metrics">
   <div class="metric"><b>${fmt(x?.clicks)}</b><span>click-uri pe linkul vostru</span></div>
-  <div class="metric"><b>${fmt(x?.code_copies)}</b><span>coduri de reducere copiate</span></div>
   <div class="metric"><b>${fmt(x?.code_claims)}</b><span>coduri secrete revendicate (${fmt(x?.codes_shown)} afișate)</span></div>
   <div class="metric"><b>${fmt(x?.donated_in_hours)} €</b><span>donate în orele duble oferite de voi (${fmt(x?.double_hours)})</span></div>
   <div class="metric"><b>${fmt(x?.peak_in_hours)}</b><span>viewers în chat la vârf, în orele voastre</span></div>

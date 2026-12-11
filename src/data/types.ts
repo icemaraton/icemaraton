@@ -88,14 +88,8 @@ export interface Sponsor {
   name: string;
   logo: string | null;
   role: string | null;
-  description: string | null;
   url: string | null;
-  cta: string | null;
-  code: string | null;
-  codeNote: string | null;
-  offerUntil: number | null;
   overlayLine: string | null;
-  socials: Partial<Record<'website' | 'instagram' | 'tiktok' | 'youtube' | 'facebook' | 'discord', string>>;
   site: boolean;
   overlay: boolean;
   from: number | null;

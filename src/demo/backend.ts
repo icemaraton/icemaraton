@@ -1253,8 +1253,7 @@ export class DemoBackend {
     const link = (u: string | null, utm: boolean) => (!u || !utm || /[?&]utm_source=/i.test(u) || u.startsWith('/') ? u : `${u}${u.includes('?') ? '&' : '?'}utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton`);
     const t = (v: string | null) => (v ? Date.parse(v) : null);
     return this.sortedSponsors(s).map((x) => ({
-      id: x.id, tier: x.tier, name: x.name, logo: x.logo_url, role: x.role, description: x.description, url: link(x.url, x.utm), cta: x.cta,
-      code: x.code, codeNote: x.code_note, offerUntil: t(x.offer_until), overlayLine: x.overlay_line, socials: x.socials,
+      id: x.id, tier: x.tier, name: x.name, logo: x.logo_url, role: x.role, url: link(x.url, x.utm), overlayLine: x.overlay_line,
       site: x.show_site, overlay: x.show_overlay, from: t(x.visible_from), until: t(x.visible_until),
     }));
   }
