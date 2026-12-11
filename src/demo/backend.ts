@@ -215,7 +215,7 @@ function seedBase(now: number): DemoState {
     },
     stats: { subs: 1284, bits: 48_500, raised: 1_180 },
     // The first four happened live (with clips), the fifth is unlocked and planned.
-    goals: defaultGoals.map((g, i) => ({ ...g, sponsor: i === 5 ? 'Sponsor Principal' : i === 7 || i === 9 ? 'Nordhaus PC' : null,
+    goals: defaultGoals.map((g, i) => ({ ...g, sponsor: i === 5 ? 'Polar Byte' : i === 7 || i === 9 ? 'Nordhaus PC' : null,
       doneAt: i < 4 ? now - (2 - i * 0.5) * DAY : null, clip: i < 4 ? '#' : null, when: i === 4 ? 'vineri seara' : null })),
     lines: {},
     smallDonation: 10,
@@ -252,8 +252,8 @@ function seedBase(now: number): DemoState {
       { id: 1, body: 'Citește comentariile chatului cu voce de Moș Crăciun', user: 'dianaplays', at: now - 32 * MIN, status: 'pending' },
     ],
     viewer: { state: 'out', name: 'viewer_name', day: today(), watched: 95, spunDay: null, bonus: 0 },
-    prizes: defaultPrizes.map((p, i) => ({ short: p[0], full: p[1], win: WIN_LABELS[i], sponsor: i === 1 ? 'Sponsor Principal' : i === 3 || i === 5 ? 'Glacio' : null, isWin: i !== LOSE, weight: 1 })),
-    codes: [{ code: 'K7Q-2MV', sponsor: 'Sponsor Principal', shownAt: now - 3 * HOUR, expiresAt: now - 3 * HOUR + 10 * MIN, claims: 212, mine: false }],
+    prizes: defaultPrizes.map((p, i) => ({ short: p[0], full: p[1], win: WIN_LABELS[i], sponsor: i === 1 ? 'Polar Byte' : i === 3 || i === 5 ? 'Glacio' : null, isWin: i !== LOSE, weight: 1 })),
+    codes: [{ code: 'K7Q-2MV', sponsor: 'Polar Byte', shownAt: now - 3 * HOUR, expiresAt: now - 3 * HOUR + 10 * MIN, claims: 212, mine: false }],
     promo: { clicks: 184, copies: 57, doubleHours: 2, donatedInHours: 640 },
     mods: ['icemanlucky', 'Rares1337'],
     streamerConnected: true,
@@ -291,10 +291,10 @@ function enrich(s: DemoState, now: number): DemoState {
   s.goals = s.goals.map((g, i) => ({ ...g, doneAt: i < 6 ? now - (7 - i) * DAY : null, clip: i < 6 ? '#' : null,
     when: i === 6 ? 'diseară, 22:00' : i === 7 ? 'mâine seară' : null }));
   s.advent = [
-    { day: 1, note: 'Startul', clip: '#', sponsor: null }, { day: 2, note: 'Ora dublă', clip: '#', sponsor: 'Sponsor Principal' },
+    { day: 1, note: 'Startul', clip: '#', sponsor: null }, { day: 2, note: 'Ora dublă', clip: '#', sponsor: 'Polar Byte' },
     { day: 3, note: 'Provocarea votată', clip: '#', sponsor: null }, { day: 4, note: 'Segment partener', clip: '#', sponsor: 'Fulg Coffee' },
     { day: 5, note: 'Ajunul · colinde live', clip: '#', sponsor: null }, { day: 6, note: 'Crăciun cu chatul', clip: '#', sponsor: null },
-    { day: 7, note: 'Turneu cu comunitatea', clip: '#', sponsor: 'Sponsor Principal' }, { day: 8, note: 'Karaoke cu colinde', clip: '#', sponsor: null },
+    { day: 7, note: 'Turneu cu comunitatea', clip: '#', sponsor: 'Polar Byte' }, { day: 8, note: 'Karaoke cu colinde', clip: '#', sponsor: null },
     { day: 9, note: 'Ora dublă diseară', clip: null, sponsor: 'Polar Byte' }, { day: 12, note: 'Revelion live', clip: null, sponsor: null },
   ];
   // The last half hour of the feed: a mix of everything that adds time.
@@ -340,7 +340,7 @@ const fail = (code: string): never => { throw new DemoError(code); };
 
 /** A row of public.sponsors as /mod sees it (demo). */
 export interface DemoSponsor {
-  id: number; tier: 'main' | 'partner' | 'supporter'; position: number; name: string; logo_url: string | null; role: string | null;
+  id: number; tier: 'partner' | 'supporter'; position: number; name: string; logo_url: string | null; role: string | null;
   description: string | null; url: string | null; cta: string | null; utm: boolean; code: string | null; code_note: string | null;
   offer_until: string | null; overlay_line: string | null; talking_points: string | null; socials: Record<string, string>;
   show_site: boolean; show_overlay: boolean; visible_from: string | null; visible_until: string | null;
@@ -818,8 +818,8 @@ export class DemoBackend {
     return {
       peak_chatters: 4120, watch_hours: 38500, raised: s.stats.raised,
       sponsors: [...names].sort().map((name) => {
-        // The main partner (the one with the secret codes) gets the main-partner sample numbers.
-        const main = name === (s.codes[0]?.sponsor ?? 'Sponsor Principal');
+        // The sponsor with the secret codes gets the bigger sample numbers.
+        const main = name === (s.codes[0]?.sponsor ?? 'Polar Byte');
         return {
           sponsor: name, clicks: main ? s.promo.clicks : 23, code_copies: main ? s.promo.copies : 0,
           codes_shown: s.codes.filter((c) => c.sponsor === name).length,
@@ -989,6 +989,9 @@ export class DemoBackend {
       s.bingo.prizeSponsor = brand;
       s.codes.forEach((c) => { c.sponsor = brand; });
       if (s.bingo.prize.startsWith('[')) s.bingo.prize = 'căști de gaming';
+      // The visiting brand takes the first Sponsori slot (under the title and on the wall).
+      const first = this.sponsorsOf(s).find((x) => x.tier === 'partner');
+      if (first) { first.name = brand; first.logo_url = null; }
     });
   }
 
@@ -1190,14 +1193,13 @@ export class DemoBackend {
         contact_name: null, contact_email: null, contact_phone: null, notes: null, updated_at: new Date().toISOString(), updated_by: 'icemanlucky', ...extra,
       });
       s.sponsors = [
-        mk('main', site.sponsor.name, { code: site.sponsor.code, cta: 'Vezi oferta' }),
         ...demoSponsors.partners.map((p) => mk('partner', p.name, { role: p.role, logo_url: p.logo })),
         ...demoSponsors.supporters.map((p) => mk('supporter', p.name, { logo_url: p.logo })),
       ];
     }
     return s.sponsors;
   }
-  private static order = (t: string) => (t === 'main' ? 0 : t === 'partner' ? 1 : 2);
+  private static order = (t: string) => (t === 'partner' ? 0 : 1);
   private sortedSponsors(s: DemoState) {
     return [...this.sponsorsOf(s)].sort((a, b) => DemoBackend.order(a.tier) - DemoBackend.order(b.tier) || a.position - b.position || a.id - b.id);
   }
@@ -1209,10 +1211,9 @@ export class DemoBackend {
       // Like the real backend, plus data: images (demo uploads stay in the browser).
       const url = (v: unknown) => { const u = clip(v, 500_000); if (!u) return null; if (!/^https?:\/\/\S+$/i.test(u) && !u.startsWith('/') && !u.startsWith('data:image/')) fail('bad_url'); return u; };
       const tier = (p.tier ?? 'partner') as DemoSponsor['tier'];
-      if (!['main', 'partner', 'supporter'].includes(tier)) fail('bad_tier');
+      if (!['partner', 'supporter'].includes(tier)) fail('bad_tier');
       if (!clip(p.name, 60)) fail('sponsor_name');
       const id = p.id ? Number(p.id) : null;
-      if (tier === 'main' && list.some((x) => x.tier === 'main' && x.id !== id)) fail('main_exists');
       let row = id ? list.find((x) => x.id === id) : undefined;
       if (id && !row) fail('sponsor_gone');
       if (!row) {

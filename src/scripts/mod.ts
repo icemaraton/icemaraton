@@ -84,7 +84,6 @@ const errors: Record<string, string> = {
   challenge_exists: 'Există deja.',
   challenge_title: 'Scrie textul provocării.',
   not_in_round: 'Provocarea nu mai e în rundă.',
-  main_exists: 'Există deja un partener principal.',
   sponsor_name: 'Sponsorul are nevoie de un nume.',
   sponsor_gone: 'Sponsorul nu mai există.',
   bad_url: 'Linkul începe cu https://',
@@ -387,7 +386,7 @@ const goalRows = () => S.goalsDraft ?? S.goals.map((g) => ({ title: g.title, thr
 const wheelRows = () => S.wheelDraft ?? S.wheel.map((p) => ({ short_label: p.short_label, full_label: p.full_label, sponsor: p.sponsor ?? '', is_win: p.is_win, weight: String(p.weight) }));
 const editWheel = () => { if (!S.wheelDraft) S.wheelDraft = wheelRows(); return S.wheelDraft; };
 /** Sponsor names for the suggestions list: the site's partners plus any already used. */
-const sponsorNames = () => [...new Set([...(S.sponsors.length ? S.sponsors.map((x: any) => x.name) : [site.sponsor.name, ...site.partners.map((p) => p.name)]), ...((S.report?.sponsors ?? []).map((x: any) => x.sponsor))]
+const sponsorNames = () => [...new Set([...(S.sponsors.length ? S.sponsors.map((x: any) => x.name) : site.partners.map((p) => p.name)), ...((S.report?.sponsors ?? []).map((x: any) => x.sponsor))]
   .filter((n) => n && !n.startsWith('[')))];
 const editGoals = () => { if (!S.goalsDraft) S.goalsDraft = goalRows(); return S.goalsDraft; };
 
@@ -716,7 +715,6 @@ function planLine(x: any): string {
   const what = x.kind === 'freeze' ? `până la ${when(x.until)}` : x.kind === 'double' ? `${x.minutes} min` : `${x.minutes} min pe stream`;
   return `<strong>${planKind[x.kind] ?? x.kind}</strong> · ${when(x.at)} · ${what}${x.sponsor ? ` · <span style="color:#E6C46A">${esc(x.sponsor)}</span>` : ''}`;
 }
-const mainSponsor = () => (S.sponsors.length ? (S.sponsors.find((x: any) => x.tier === 'main')?.name ?? '') : site.sponsor.name && !site.sponsor.name.startsWith('[') ? site.sponsor.name : '');
 
 // The menu (owner, 25 Nov 2026: «make it make sense, so I know where everything is»). One home per thing,
 // grouped by what it is: what happens on stream now, what viewers play (each activity with all its
@@ -991,7 +989,7 @@ function dashHtml(t: Record<string, any>, live: boolean, remaining: number, now:
     double: !live ? needsLive : `<div class="row"><label class="inline">Minute<input class="field" type="number" inputmode="numeric" id="dblMin" value="60"></label>
         <label class="inline" style="flex:1 1 200px">Oferită de<input class="field" id="dblSponsor" list="sponsorNames" placeholder="opțional"></label>
         <button class="btn-primary" data-act="doubleNow">Pornește acum</button></div>`,
-    code: !live ? needsLive : `<div class="row"><label class="inline" style="flex:1 1 200px">Oferit de<input class="field" id="codeSponsor" list="sponsorNames" value="${esc(mainSponsor())}" maxlength="60"></label>
+    code: !live ? needsLive : `<div class="row"><label class="inline" style="flex:1 1 200px">Oferit de<input class="field" id="codeSponsor" list="sponsorNames" value="" maxlength="60"></label>
         <label class="inline">Minute<input class="field" type="number" inputmode="numeric" id="codeMin" value="10" min="1" max="60"></label>
         <button class="btn-primary" data-act="codeShow">Arată pe stream</button>${cur ? '<button class="btn-ghost" data-act="codeEnd">Oprește</button>' : ''}</div>`,
     note: `<p class="muted" style="margin:0">Twitch: ${esc(S.now?.title ?? '—')}</p>
@@ -1156,7 +1154,8 @@ function tasksHtml(): string {
 }
 
 // ---- Sponsori: every field a sponsor may need, logos uploaded to Storage --------------------
-const SP_TIERS: [string, string][] = [['main', 'Partener principal'], ['partner', 'Partener'], ['supporter', 'Susținător']];
+// Two levels since 11 Dec 2026 (no main sponsor): 'partner' = Sponsor, 'supporter' = Partener.
+const SP_TIERS: [string, string, string][] = [['partner', 'Sponsor', 'Sponsori'], ['supporter', 'Partener', 'Parteneri']];
 const SP_SOCIALS: [string, string][] = [['website', 'Site'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['facebook', 'Facebook'], ['discord', 'Discord']];
 const spShownNow = (x: any) => {
   const now = Date.now();
@@ -1189,9 +1188,9 @@ function sponsorsHtml(): string {
         <button class="${S.spEdit === x.id ? 'btn-primary' : 'btn-ghost'}" data-act="spEdit" data-id="${x.id}">Editează</button>
       </span></li>`;
   };
-  const groups = SP_TIERS.map(([t, label]) => {
+  const groups = SP_TIERS.map(([t, , label]) => {
     const items = list.filter((x) => x.tier === t);
-    return `<h3 class="h3s">${label}${t === 'main' ? '' : ` · ${items.length}`}</h3>${items.length ? `<ul class="list sp-list">${items.map(row).join('')}</ul>` : `<p class="muted" style="margin:4px 0 0">${t === 'main' ? 'Niciunul încă.' : 'Niciunul încă.'}</p>`}`;
+    return `<h3 class="h3s">${label} · ${items.length}</h3>${items.length ? `<ul class="list sp-list">${items.map(row).join('')}</ul>` : `<p class="muted" style="margin:4px 0 0">${'Niciunul încă.'}</p>`}`;
   }).join('');
   const editing = S.spEdit === 'new' ? {} as any : list.find((x) => x.id === S.spEdit);
   return `<section class="card wide" id="sponsori">
@@ -1242,7 +1241,7 @@ function spFormHtml(x: any): string {
     <div class="sp-grid">${SP_SOCIALS.map(([k, l]) => field(`sp_soc_${k}`, l, esc(x.socials?.[k] ?? ''), 'placeholder="https://…" inputmode="url"')).join('')}</div>
     <h3 class="h3s">Unde și când apare</h3>
     <div class="sp-grid">
-      <div class="sp-f sp-wide">${check('sp_site', 'Pe site', x.show_site !== false)} ${check('sp_overlay', 'Pe overlay (linia partenerului)', x.show_overlay !== false)}</div>
+      <div class="sp-f sp-wide">${check('sp_site', 'Pe site', x.show_site !== false)} ${check('sp_overlay', 'Pe overlay (linia sponsorului)', x.show_overlay !== false)}</div>
       <label class="inline sp-f">De la (gol = imediat)<input class="field" type="datetime-local" id="sp_from" value="${toLocal(x.visible_from ?? null)}"></label>
       <label class="inline sp-f">Până la (gol = tot maratonul)<input class="field" type="datetime-local" id="sp_until" value="${toLocal(x.visible_until ?? null)}"></label>
     </div>

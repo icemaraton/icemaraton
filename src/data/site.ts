@@ -1,4 +1,4 @@
-// Site configuration: links, sponsor and the still-open placeholders.
+// Site configuration: links, sponsors and the still-open placeholders.
 // Values in [BRACKETS] are waiting on the owner (see CLAUDE.md, "Open").
 // "#" links are placeholders too.
 
@@ -16,31 +16,19 @@ export const site = {
     /** "Vezi clipul" links on completed challenges. */
     clip: '#',
   },
-  sponsor: {
-    /** Plain text standing in for the official logo. */
-    logoText: 'SPONSOR PRINCIPAL',
-    /** Official logo file in public/sponsors/ (e.g. '/sponsors/sponsor-principal.svg'); empty shows the LOGO slot. */
-    logo: '',
-    name: 'Sponsor Principal',
-    code: 'ICEMAN10',
-    offerUrl: '#',
-    pitch:
-      '[Oferta sponsorului principal.]',
-  },
   /**
-   * The other two sponsor tiers (the main partner is `sponsor` above).
-   *   Parteneri: up to 4, each backs one thing (wheel prizes, a milestone, Ora dublă, bingo).
-   *   Susținători: any number, logo + link.
-   * logo: a file in public/sponsors/ (SVG or PNG, ideally all-white on transparent),
-   * e.g. '/sponsors/sponsor-principal.svg'; without one the name is shown in a logo box.
-   * When you add a sponsor here, also add it in Supabase so its clicks count:
-   *   insert into private.known_sponsors (name) values ('Nume Sponsor');
+   * The two sponsor levels (no main sponsor since 11 Dec 2026). Used only until sponsors are
+   * saved on /mod → Sponsori (DB tiers: 'partner' = Sponsori, 'supporter' = Parteneri).
+   *   Sponsori: up to 4, logos under the title and on the wall.
+   *   Parteneri: any number, smaller logos on the wall.
+   * logo: a file in public/sponsors/ (SVG or PNG, ideally all-white on transparent);
+   * without one the name is shown in a logo box.
    */
   partners: [
-    { name: '[Partener 1]', role: 'Premii roată', url: '#', logo: '' },
-    { name: '[Partener 2]', role: 'Milestones', url: '#', logo: '' },
-    { name: '[Partener 3]', role: 'Ora dublă', url: '#', logo: '' },
-    { name: '[Partener 4]', role: 'Bingo', url: '#', logo: '' },
+    { name: '[Sponsor 1]', role: 'Premii roată', url: '#', logo: '' },
+    { name: '[Sponsor 2]', role: 'Milestones', url: '#', logo: '' },
+    { name: '[Sponsor 3]', role: 'Ora dublă', url: '#', logo: '' },
+    { name: '[Sponsor 4]', role: 'Bingo', url: '#', logo: '' },
   ] as { name: string; role: string; url: string; logo: string }[],
   supporters: Array.from({ length: 6 }, () => ({ name: '', url: '#', logo: '' })) as { name: string; url: string; logo: string }[],
   /**

@@ -13,7 +13,6 @@
 // sources. ?demo: sample data (window.__sc.sub() / bits() / gift(n) / donate(n) to try reactions).
 
 import { emptyData } from '../data/sample';
-import { site } from '../data/site';
 import type { SiteData, Sponsor, TickerItem } from '../data/types';
 import { visibleSponsors } from '../lib/sponsorViews';
 import { tickerItem } from '../lib/events';
@@ -59,7 +58,6 @@ root.innerHTML = `
     <div class="scc-queue" data-queue></div>
   </section>
   <section class="scc-panel scc-spon" id="scc-spon" style="${pos(BOX.spon)}">
-    <div class="scc-logo main" data-main></div>
     <div class="scc-car p" data-partners></div>
     <div class="scc-car s" data-supp></div>
   </section>
@@ -116,17 +114,18 @@ function drawTimer() {
   setText($('[data-raised]'), data.raised || '0 €');
 }
 
-// ---- Sponsors: main fixed, partners + supporters two at a time -----------------------
+// ---- Sponsors: Sponsori and Parteneri, two at a time each (no main sponsor since 11 Dec 2026) ----
 type Logo = { name: string; logo: string | null };
-const logoHtml = (s: Logo | null, cls = '') => `<div class="scc-logo ${cls}">${s?.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s?.name || 'LOGO').toUpperCase())}</span>`}</div>`;
-function sponsorLists(): { main: Logo | null; partners: Logo[]; supp: Logo[] } {
-  const list: Sponsor[] | null = data.sponsors ? visibleSponsors(data.sponsors, Date.now(), 'overlay') : null;
-  if (list) {
-    const pick = (t: Sponsor['tier']) => list.filter((s) => s.tier === t).map((s) => ({ name: s.name, logo: s.logo }));
-    return { main: pick('main')[0] ?? null, partners: pick('partner'), supp: pick('supporter') };
-  }
-  // Nothing saved on /mod yet: the main partner from src/data/site.ts, empty «LOGO» slots for the rest.
-  return { main: { name: site.sponsor.logoText || site.sponsor.name, logo: site.sponsor.logo || null }, partners: [], supp: [] };
+const logoHtml = (s: Logo | null, cls = '') => `<div class="scc-logo ${cls}" data-n="${esc((s?.name ?? '').trim().toLowerCase())}">${s?.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s?.name || 'LOGO').toUpperCase())}</span>`}</div>`;
+function sponsorLists(): { partners: Logo[]; supp: Logo[] } {
+  const list: Sponsor[] = data.sponsors ? visibleSponsors(data.sponsors, Date.now(), 'overlay') : [];
+  const pick = (t: Sponsor['tier']) => list.filter((s) => s.tier === t).map((s) => ({ name: s.name, logo: s.logo }));
+  return { partners: pick('partner'), supp: pick('supporter') };
+}
+/** Gold outline on the logo of the sponsor who offers this Ora dublă. */
+function markLit() {
+  const by = root.dataset.state === 'double' ? (view(data).doubleSponsor ?? '').trim().toLowerCase() : '';
+  document.querySelectorAll<HTMLElement>('#scc-spon .scc-logo').forEach((el) => el.classList.toggle('lit', !!by && el.dataset.n === by));
 }
 class Carousel {
   private off = 0;
@@ -147,6 +146,7 @@ class Carousel {
     const old = this.el.firstElementChild as HTMLElement | null;
     this.el.insertAdjacentHTML('beforeend', this.page(this.off));
     const nw = this.el.lastElementChild as HTMLElement;
+    markLit();
     if (!old) return;
     if (calm) { old.remove(); nw.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 }); return; }
     const o: KeyframeAnimationOptions = { duration: 900, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' };
@@ -156,16 +156,11 @@ class Carousel {
 }
 const partners = new Carousel($('[data-partners]'));
 const supp = new Carousel($('[data-supp]'));
-let mainKey = '';
 function drawSponsors() {
   const s = sponsorLists();
-  const key = JSON.stringify(s.main);
-  if (key !== mainKey) { mainKey = key; $('[data-main]').outerHTML = logoHtml(s.main, 'main').replace('class="scc-logo main"', 'class="scc-logo main" data-main'); }
   partners.set(s.partners);
   supp.set(s.supp);
-  // Gold outline only when the main partner is the one sponsoring this Ora dublă.
-  const by = (view(data).doubleSponsor ?? '').trim().toLowerCase();
-  $('[data-main]').classList.toggle('lit', root.dataset.state === 'double' && !!by && by === (s.main?.name ?? '').trim().toLowerCase());
+  markLit();
 }
 window.setInterval(() => partners.next(), 8000);
 window.setTimeout(() => window.setInterval(() => supp.next(), 8000), 1500);

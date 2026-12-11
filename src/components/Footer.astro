@@ -17,6 +17,6 @@ const partnerHref = site.contactEmail.startsWith('[') ? '/sponsori/' : `mailto:$
       <strong style="font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 20px; color: #F2F5FA">ICEMARATON</strong>
       {socials.map(([label, href]) => <a href={href} style="min-height: 44px; display: inline-flex; align-items: center; color: #AEB8C7">{label}</a>)}
     </p>
-    <p style="margin: 0">Vrei să fii partener? <a href={partnerHref} style="min-height: 44px; display: inline-flex; align-items: center; font-weight: 600">{partnerHref.startsWith('mailto') ? 'Scrie-ne' : 'Vezi oferta pentru parteneri →'}</a></p>
+    <p style="margin: 0">Vrei să fii sponsor? <a href={partnerHref} style="min-height: 44px; display: inline-flex; align-items: center; font-weight: 600">{partnerHref.startsWith('mailto') ? 'Scrie-ne' : 'Vezi oferta pentru parteneri →'}</a></p>
   </div>
 </footer>

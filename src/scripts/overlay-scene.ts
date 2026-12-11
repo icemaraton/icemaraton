@@ -232,7 +232,7 @@ function forcedData(d: SiteData): SiteData {
   if (!forced || !FORCED_STATES.includes(forced)) return d;
   return { ...d, pausedUntil: forced === 'frozen' ? SAMPLE.freezeEnd : null,
     doubleFrom: forced === 'double' ? T0 : null, doubleUntil: forced === 'double' ? SAMPLE.doubleEnd : null,
-    doubleSponsor: forced === 'double' ? (d.doubleSponsor || site.sponsor.logoText) : null,
+    doubleSponsor: forced === 'double' ? (d.doubleSponsor || null) : null,
     startsAt: forced === 'upcoming' ? SAMPLE.start : d.startsAt };
 }
 function drawTimer(v: ReturnType<typeof derive>, view: SiteData) {
@@ -539,15 +539,14 @@ function showCode(c: { code: string; sponsor: string | null; expires_at: string 
 }
 
 // ---- Quiet partner line every few minutes -------------------------------------------
-// The sponsors marked «pe overlay» on /mod take turns, each with its own line; before they are
-// set up on /mod, the main partner from site.ts.
+// The sponsors marked «pe overlay» on /mod take turns, each with its own line.
 const brandName = params.has('demo') ? params.get('brand') : null;
 let promoTurn = 0;
 function promo() {
   if (!show.has('promo')) return;
   const list = brandName ? [] : visibleSponsors(data.sponsors, Date.now(), 'overlay');
   const s = list.length ? list[promoTurn++ % list.length] : null;
-  const name = brandName || s?.name || (Array.isArray(data.sponsors) ? '' : site.sponsor.logoText);
+  const name = brandName || s?.name || '';
   if (!name) return;
   const el = $('.ov-promo');
   setText(el.querySelector('strong'), name.toUpperCase());
@@ -782,7 +781,7 @@ if (params.has('demo')) (window as unknown as { __ov: unknown }).__ov = {
     moment({ cls: 'm-big', ms: 6000, html: '<span class="mk">MOMENT MARE</span><span class="mt"><b>+5:00:00</b> andreiGG · donație 50 €</span>' });
     if (data.round) announceWinner(data);
     const w = data.recentWins[0];
-    wheelMoment(w?.user ?? 'kxtrin', w?.prize ?? 'VIP 24 de ore', w?.sponsor ?? 'Sponsor Principal');
+    wheelMoment(w?.user ?? 'kxtrin', w?.prize ?? 'VIP 24 de ore', w?.sponsor ?? 'Polar Byte');
     return { moments: momentQ.length };
   },
 };

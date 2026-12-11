@@ -23,7 +23,6 @@ const mascotWebp = await getImage({ src: logo, format: 'webp', quality: 72, widt
 const units = [['dd', 'ZILE'], ['hh', 'ORE'], ['mm', 'MINUTE'], ['ss', 'SECUNDE']] as const;
 // No dead «Donează» links: the donate buttons appear once site.links.donate is set (V2).
 const hasDonate = !!site.links.donate && site.links.donate !== '#';
-const hasOffer = !!site.sponsor.offerUrl && site.sponsor.offerUrl !== '#';
 const FLAKE = 'M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2';
 ---
 <section id="timer" aria-label="ICEMARATON: timp rămas" class="hero">
@@ -34,15 +33,9 @@ const FLAKE = 'M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2';
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3FD0FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d={FLAKE}></path></svg>
     </p>
     <h1><span class="ice-text">ICE</span><span style="color: var(--ice)">MARATON</span></h1>
-    <!-- The sponsors, right under the name: the main partner first, then the partners
-         (demo mode swaps in the invented partners from src/data/demoSponsors.ts). -->
+    <!-- The Sponsori's logos, right under the name (no main sponsor since 11 Dec 2026;
+         demo mode swaps in the invented brands from src/data/demoSponsors.ts). -->
     <div class="sponsor-line">
-      <a id="prezentat" class="title-sponsor" href={hasOffer ? site.sponsor.offerUrl : '#oferta'} data-track={hasOffer ? `${site.sponsor.name}|click` : undefined}>
-        <span class="ts-l">Prezentat de</span>
-        {site.sponsor.logo
-          ? <img class="ts-logo" src={site.sponsor.logo} alt={site.sponsor.name} />
-          : <span class="ts-name" data-sponsor="logo">{site.sponsor.logoText}</span>}
-      </a>
       <div data-demo="tp-demo"><PartnerRow partners={site.partners} /></div>
     </div>
     <template id="tp-demo"><PartnerRow partners={demoSponsors.partners} /></template>
@@ -109,23 +102,6 @@ const FLAKE = 'M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2';
           <div class="bar" style="margin-top: 16px" role="img" aria-label={`Spre următorul milestone: ${v.progressLabel}`} data-attr="aria-label:progressAria"><span data-style="width:progressPct" style={`width: ${v.progressPct}`}></span></div>
           <p {...iff('isFrozen')} style="margin: 12px 0 0; font-size: 14px; color: #C9D2DF"><strong style={`font-family: ${cond}; font-weight: 800; font-style: italic; color: var(--ice); letter-spacing: 0.04em`}>ÎNGHEȚAT</strong> <span data-text="frozenText">{v.frozenText}</span></p>
           <p {...iff('hasDouble')} style="margin: 12px 0 0; font-size: 14px; color: #C9D2DF"><strong style={`font-family: ${cond}; font-weight: 800; font-style: italic; color: #FFFFFF; letter-spacing: 0.04em`}>ORA DUBLĂ</strong> <span data-text="doubleText">{v.doubleText}</span></p>
-        </div>
-        <!-- The main partner's offer, attached to the timer card: code to copy and the link. -->
-        <div id="oferta" class="sponsor-bar">
-          <div class="sb-txt">
-            <p class="sb-t">Oferta <span data-sponsor="name">{site.sponsor.name}</span> pentru comunitate</p>
-            <p class="sb-d" data-sponsor-desc hidden></p>
-            <p class="sb-soc" data-sponsor-soc hidden></p>
-          </div>
-          <div class="sb-actions">
-            <button type="button" class="sb-code" data-action="copyCode" data-sponsor-code-btn data-track={`${site.sponsor.name}|code_copy`}>
-              <span class="sb-code-l">Cod de reducere</span>
-              <span class="sb-code-v" data-sponsor="code">{site.sponsor.code}</span>
-              <span class="sb-copy" data-text="codeLabel">{v.codeLabel}</span>
-            </button>
-            <span class="sr-only" role="status" data-text="codeStatus"></span>
-            <a class="btn-primary sb-offer" data-sponsor-cta href={hasOffer ? site.sponsor.offerUrl : '#'} data-track={`${site.sponsor.name}|click`} hidden={!hasOffer}>Vezi oferta →</a>
-          </div>
         </div>
       </div>
 

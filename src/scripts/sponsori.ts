@@ -66,18 +66,16 @@ const steps: Step[] = [
     title: 'ICEMARATON, pe scurt', view: 'site', scroll: 'top',
     body: () => `<p><strong>ICEMARATON</strong>: subathonul de Crăciun al lui <strong>Icemanlucky</strong> pe Twitch.</p>
 <ul>${pitch.audience.map((a) => `<li><strong>${esc(a.value)}</strong> ${esc(a.label)}</li>`).join('')}</ul>
-<p>${compact.matches ? 'Mai jos' : 'În dreapta'}: site-ul, cu ${b()} ca partener.</p>
+<p>${compact.matches ? 'Mai jos' : 'În dreapta'}: site-ul, cu ${b()} ca sponsor.</p>
 <p class="hint-brand">Scrieți brandul ${compact.matches ? 'sus' : 'sus, în dreapta'}.</p>`,
     actions: [{ label: 'Vezi brandul pe site', primary: true, run: () => scrollSite('parteneri') }],
   },
   {
     title: () => `${B()}, în prim-plan`, view: 'site', scroll: 'top',
-    body: () => `<p><strong>Sub numele maratonului</strong>: prezentat de ${esc(B())}.</p>
-<p><strong>Lângă cronometru</strong>: oferta, codul și linkul.</p>`,
+    body: () => `<p><strong>Sub numele maratonului</strong>: logo-ul ${esc(B())}, printre sponsori.</p>`,
     actions: [
       { label: 'Sub titlu', primary: true, run: () => scrollSite('top') },
-      { label: 'Oferta, sub cronometru', run: () => scrollSite('oferta') },
-      { label: 'Toți partenerii', run: () => scrollSite('parteneri') },
+      { label: 'Toți sponsorii', run: () => scrollSite('parteneri') },
     ],
   },
   {
@@ -115,7 +113,7 @@ const steps: Step[] = [
   },
   {
     title: 'Discret, dar constant', view: 'stream', focus: 'promo',
-    body: () => `<p>La 10 minute, 10 secunde: «Partener: ${esc(B())} · codul vostru».</p>`,
+    body: () => `<p>La 10 minute, 10 secunde: «${esc(B())} · codul vostru».</p>`,
     actions: [{ label: 'Arată mențiunea', primary: true, run: () => { overlay(true); say(`MERSI, ${B().toUpperCase()}!`); } }],
     enter: () => { api.codeEnd(); overlay(); },
   },
@@ -126,7 +124,7 @@ const steps: Step[] = [
   },
   {
     title: 'Pachete', view: 'packages',
-    body: () => `<p>Trei pachete. Premiile se dau prin tragere gratuită.</p>`,
+    body: () => `<p>Două pachete. Premiile se dau prin tragere gratuită.</p>`,
     enter: () => renderPackages(),
   },
 ];

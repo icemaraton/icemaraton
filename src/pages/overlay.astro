@@ -545,9 +545,8 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .scc-logo { box-sizing: border-box; height: 100%; display: grid; place-items: center; border: 2px solid #1C2A3A; background: #0C141E; overflow: hidden; padding: 10px 14px; transition: border-color .8s; }
       .scc-logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
       .scc-logo span { max-width: 100%; text-align: center; line-height: 1.15; color: #8A8470; font-size: 24px; }
-      .scc-logo.main { flex: 0 0 300px; } .scc-logo.main span { font: italic 800 56px 'Barlow Condensed', sans-serif; color: #F2F5FA; }
-      .scc-logo.main.lit { border-color: #E6C46A; }
-      .scc-car { position: relative; overflow: hidden; height: 100%; } .scc-car.p { flex: 1; } .scc-car.s { flex: 0 0 300px; height: 80%; }
+      .scc-logo.lit { border-color: #E6C46A; }
+      .scc-car { position: relative; overflow: hidden; height: 100%; } .scc-car.p { flex: 1; } .scc-car.p .scc-logo span { font: italic 800 40px 'Barlow Condensed', sans-serif; color: #F2F5FA; } .scc-car.s { flex: 0 0 300px; height: 80%; }
       .scc-car.s .scc-logo span { font-size: 20px; }
       .scc-pg { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
       .scc-snow { position: absolute; inset: 0; pointer-events: none; }

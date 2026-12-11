@@ -1,21 +1,14 @@
 ---
-// The partner grid and the supporters row (all slots). Partners.astro renders it twice:
+// The Sponsori grid (DB tier 'partner') and the Parteneri row (DB tier 'supporter'), all
+// slots. Partners.astro renders it twice:
 // the real list from site.ts, and inside a <template> the invented demo brands, which
 // app.ts swaps in only in demo mode.
-import { site } from '../data/site';
 interface Slot { name: string; role: string; url: string; logo: string }
 interface Props { partners: Slot[]; supporters: Omit<Slot, 'role'>[]; demo?: boolean }
 const { partners, supporters, demo = false } = Astro.props;
 const cond = "'Barlow Condensed', sans-serif";
-const hasOffer = !!site.sponsor.offerUrl && site.sponsor.offerUrl !== '#';
 ---
     <div class="pw-grid">
-      <a class="pw-main ptile" href={hasOffer ? site.sponsor.offerUrl : '#oferta'} data-track={hasOffer ? `${site.sponsor.name}|click` : undefined}>
-        <span class="pw-tier">Partener principal</span>
-        {site.sponsor.logo
-          ? <img src={site.sponsor.logo} alt={site.sponsor.name} loading="lazy" style="max-width: 70%; max-height: 72px; object-fit: contain" />
-          : <span class="pw-main-name" data-sponsor="logo">{site.sponsor.logoText}</span>}
-      </a>
       {partners.map((pt) => (
         <a class="pw-tile ptile" href={pt.url} data-track={`${pt.name}|click`}>
           {pt.logo
@@ -26,7 +19,7 @@ const hasOffer = !!site.sponsor.offerUrl && site.sponsor.offerUrl !== '#';
       ))}
     </div>
 
-    <p class="pw-sub">Susținători</p>
+    <p class="pw-sub">Parteneri</p>
     <div class="stiles">
       {supporters.map((su) => (
         su.logo

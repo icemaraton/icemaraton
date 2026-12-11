@@ -83,7 +83,8 @@ export interface Rehearsal {
 /** A sponsor as the site and overlay see it (public fields; edited on /mod → Sponsori). */
 export interface Sponsor {
   id: number;
-  tier: 'main' | 'partner' | 'supporter';
+  /** 'partner' = Sponsori (top level), 'supporter' = Parteneri (no main sponsor since 11 Dec 2026). */
+  tier: 'partner' | 'supporter';
   name: string;
   logo: string | null;
   role: string | null;

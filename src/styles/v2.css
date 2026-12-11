@@ -167,47 +167,20 @@
 @container page (max-width: 760px) { .h3-meta { display: block; margin-top: 4px; font-size: 13px; } .h3-dot { display: none; } }
 
 /* ---- Sponsors up front (owner, 23 Nov: first impression = the marathon and its sponsors) ---- */
-/* «Prezentat de» under the title: calm, no motion, the partner's name in plain white. */
+/* The Sponsori's logos under the title: calm, no motion, no label (no main sponsor since 11 Dec 2026). */
 .sponsor-line { position: relative; z-index: 7; margin: 12px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 28px; }
-.title-sponsor { min-height: 44px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 14px; text-align: center; color: #FFFFFF; text-decoration: none; }
-.title-sponsor .ts-l { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: clamp(13px, 1.1cqi, 15px); letter-spacing: 0.3em; text-transform: uppercase; color: #AEB8C7; white-space: nowrap; }
-.title-sponsor .ts-name { font-weight: 700; font-size: clamp(24px, 2.4cqi, 34px); line-height: 1; letter-spacing: 0.06em; }
-.title-sponsor .ts-logo { max-height: 40px; max-width: 220px; object-fit: contain; }
-.title-sponsor:hover .ts-name, .title-sponsor:focus-visible .ts-name { color: var(--ice); }
-/* «Împreună cu»: the partners next to the main partner, smaller and calm. */
-.title-partners { display: flex; align-items: center; gap: 16px; padding-left: 28px; border-left: 1px solid #2A3445; }
-.tp-l { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.24em; text-transform: uppercase; color: #8C97A8; white-space: nowrap; }
+.title-partners { display: flex; align-items: center; }
 .tp-list { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 18px; }
 .tp { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; opacity: 0.86; transition: opacity var(--m-fast) var(--m-ease); }
 .tp:hover, .tp:focus-visible { opacity: 1; }
 .tp img { display: block; height: 40px; width: auto; max-width: 150px; object-fit: contain; }
-.tp-empty { width: 72px; height: 30px; display: grid; place-items: center; border: 1px dashed #2A3445; font-size: 11px; color: #7D8899; }
-/* The main partner's offer, attached under the timer card. */
-.sponsor-bar { position: relative; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 26px; background: #090C11; border: 1px solid #1C2230; border-top: 0; box-shadow: inset 3px 0 0 var(--ice); }
-.sb-t { margin: 0; font-size: 15px; color: #C9D2DF; }
-.sb-t span { font-weight: 700; color: #FFFFFF; }
-.sb-txt { min-width: 0; flex: 1 1 280px; }
-.sb-d { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: #AEB8C7; max-width: 640px; }
-.sb-soc { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
-.sb-soc a { min-height: 32px; display: inline-flex; align-items: center; color: #8FE4FF; font-weight: 600; text-decoration: none; }
-.sb-soc a:hover { text-decoration: underline; }
-.sb-soc[hidden], .sb-d[hidden], .sb-offer[hidden], .sb-code[hidden], .sponsor-bar[hidden] { display: none; }
-.sb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.sb-code { min-height: 48px; display: inline-flex; align-items: center; gap: 10px; padding: 0 14px; background: transparent; border: 2px dashed var(--ice); color: #F2F5FA; cursor: pointer; }
-.sb-code:hover, .sb-code:focus-visible { background: rgba(63, 208, 255, 0.08); }
-.sb-code-l { font-size: 13px; color: #AEB8C7; }
-.sb-code-v { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 22px; letter-spacing: 0.04em; }
-.sb-copy { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; text-transform: uppercase; color: var(--ice); }
-.sb-offer { min-height: 48px; display: inline-flex; align-items: center; padding: 0 20px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 18px; text-transform: uppercase; text-decoration: none; }
+.tp-empty { min-width: 72px; height: 30px; padding: 0 10px; display: grid; place-items: center; border: 1px dashed #2A3445; font-size: 11px; color: #7D8899; white-space: nowrap; }
 /* Partner wall: every slot, one calm grid. */
 .pwall { position: relative; padding: clamp(32px, 3.4cqi, 52px) 0; border-top: 1px solid #141A24; scroll-margin-top: 110px; }
 .pw-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
 .pw-title { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: clamp(26px, 2.4cqi, 34px); line-height: 1; text-transform: uppercase; }
 .pw-side { margin: 0; color: #AEB8C7; }
-.pw-grid { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); gap: 10px; }
-.pw-main { min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: #090C11; border: 1px solid #23415E; box-shadow: inset 0 3px 0 var(--ice); color: #FFFFFF; text-decoration: none; }
-.pw-tier { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); }
-.pw-main-name { font-weight: 700; font-size: clamp(26px, 2.6cqi, 38px); line-height: 1; letter-spacing: 0.06em; }
+.pw-grid { margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pw-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px; background: #090C11; border: 1px solid #1C2230; color: #F2F5FA; text-decoration: none; }
 .pw-logo { height: 56px; display: grid; place-items: center; }
 .pw-empty { border: 1px dashed #2A3445; font-size: 12px; color: #7D8899; }
@@ -226,20 +199,13 @@
 .addtime .rates { list-style: none; margin: 14px 0 0; padding: 0; flex-wrap: wrap; overflow: visible; }
 @container page (max-width: 1000px) {
   .pw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pw-main { grid-column: 1 / -1; min-height: 96px; }
   .at-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (max-width: 760px) {
   .sponsor-line { margin-top: 6px; flex-direction: column; gap: 2px; }
-  .title-sponsor { gap: 4px 10px; }
-  .title-partners { flex-direction: column; gap: 2px; padding-left: 0; border-left: 0; }
   .tp-list { gap: 12px; }
   .tp img { height: 28px; max-width: 80px; }
-  .tp-empty { width: 56px; height: 24px; }
-  .sponsor-bar { padding: 12px 16px; }
-  .sb-actions, .sb-code { width: 100%; }
-  .sb-code { justify-content: center; }
-  .sb-offer { flex: 1 1 100%; justify-content: center; }
+  .tp-empty { min-width: 56px; height: 24px; padding: 0 6px; }
   .addtime .rates { flex-wrap: wrap; gap: 6px; }
 }
 

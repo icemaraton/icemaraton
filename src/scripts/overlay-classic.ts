@@ -5,7 +5,6 @@
 // placing the overlay in OBS before the subathon.
 
 import { emptyData } from '../data/sample';
-import { site } from '../data/site';
 import type { SiteData, TickerItem } from '../data/types';
 import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
@@ -111,9 +110,10 @@ function checkLegends() {
 
 // A calm partner mention every few minutes (10 s), when nothing else is showing.
 // (?demo&brand=… shows another brand, for the sponsor presentation; ?promoNow shows it at once.)
-const promoName = (params.has('demo') && params.get('brand')) || site.sponsor.name;
-const promoCode = params.has('demo') && params.get('brand') ? (promoName.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() + '10') : site.sponsor.code;
-const promo = () => { if (!showing && !queue.length) popEvent('PARTENER', promoName, promoCode ? `cod ${promoCode}` : 'partenerul maratonului', 10_000); };
+// No main sponsor since 11 Dec 2026: only the sponsor presentation's brand shows here.
+const promoName = (params.has('demo') && params.get('brand')) || '';
+const promoCode = promoName ? promoName.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() + '10' : '';
+const promo = () => { if (!showing && !queue.length) popEvent('SPONSOR', promoName, `cod ${promoCode}`, 10_000); };
 if (promoMinutes > 0 && promoName) window.setInterval(promo, promoMinutes * 60_000);
 if (params.has('promoNow')) window.setTimeout(promo, 1500);
 

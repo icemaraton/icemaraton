@@ -148,15 +148,15 @@ const steps: Step[] = [
     ],
   },
   {
-    title: 'Partenerii, peste tot', view: 'site', scroll: 'roata',
+    title: 'Sponsorii, peste tot', view: 'site', scroll: 'roata',
     body: `<ul><li><strong>Ora dublă oferită de …</strong></li>
 <li><strong>Premii de la …</strong></li>
 <li><strong>Codul secret</strong>: o rotire bonus.</li>
 <li><strong>Raport</strong> pe /mod.</li></ul>`,
     actions: [
-      { label: 'Arată un cod secret', primary: true, run: () => { const c = api.codeShow('Sponsor Principal', 10); note('Pe stream: ' + c.code); } },
+      { label: 'Arată un cod secret', primary: true, run: () => { const c = api.codeShow('Polar Byte', 10); note('Pe stream: ' + c.code); } },
       { label: 'Revendică-l ca viewer', run: guard(() => { api.setViewer('nonsub'); const c = api.currentCode(); if (c) api.claimCode(c.code); scrollSite('roata'); }) },
-      { label: 'Ora dublă oferită de Sponsor Principal', run: () => api.doubleHour(Date.now(), 60, 'Sponsor Principal') },
+      { label: 'Ora dublă oferită de Sponsor Principal', run: () => api.doubleHour(Date.now(), 60, 'Polar Byte') },
     ],
   },
   {

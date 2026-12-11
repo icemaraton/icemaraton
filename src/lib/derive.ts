@@ -47,7 +47,6 @@ export interface State {
   bingoWon: boolean;
   suggestion: string;
   suggestDone: boolean;
-  copied: boolean;
   /** false: the viewer chose to appear as "Anonim" in public. */
   isPublic: boolean;
   /** The logged-in viewer's own contribution and loyalty (null when logged out or unknown). */
@@ -98,7 +97,6 @@ export function initialState(): State {
     bingoWon: false,
     suggestion: '',
     suggestDone: false,
-    copied: false,
     calcPick: 0,
     bubble: null,
     bubbleQueue: 0,
@@ -480,7 +478,7 @@ export function derive(s: State, d: SiteData) {
   const slices = d.prizes.map((p, i) => ({ label: p[0].toUpperCase(), sponsor: !!p[3], lose: i === d.losePrize }));
   const cat = (p: SiteData['prizes'][number], i: number) =>
     p[3] ? 0 : i === d.losePrize ? 3 : /^\+\s*\d+\s*min/i.test(p[0]) ? 1 : 2;
-  const catNames = ['Premii de la parteneri', 'Timp pe cronometru', 'Pe stream', 'Mai încearcă'];
+  const catNames = ['Premii de la sponsori', 'Timp pe cronometru', 'Pe stream', 'Mai încearcă'];
   const catColors = ['#E6C46A', '#F2F5FA', '#F2F5FA', '#8C97A8'];
   const prizeGroups = catNames.map((name, k) => {
     const list = d.prizes.map((p, i) => ({ p, i })).filter(({ p, i }) => cat(p, i) === k);
@@ -641,8 +639,6 @@ export function derive(s: State, d: SiteData) {
     mineStats, mineBadges: (L?.badges ?? []).map((b) => badgeLabels[b] ?? b),
     mineNote: !M ? '' : M.seconds > 0 ? 'Mulțumim!' : '',
 
-    codeLabel: s.copied ? 'Copiat ✓' : 'Copiază',
-    codeStatus: s.copied ? 'Codul a fost copiat' : '',
 
     menuOpen: s.menu,
     menuClosed: !s.menu,

@@ -1,12 +1,11 @@
 ---
-// «Împreună cu»: the partners' logos on the first screen, next to «Prezentat de».
-// Smaller than the main partner, all four slots (empty ones show a calm LOGO box).
+// The Sponsori's logos on the first screen, under the title: all four slots
+// (empty ones show a calm LOGO box). No label (owner, 11 Dec 2026: logos only).
 interface Slot { name: string; role: string; url: string; logo: string }
 const { partners } = Astro.props as { partners: Slot[] };
 ---
 <div class="title-partners">
-  <span class="tp-l">Împreună cu</span>
-  <ul class="tp-list">
+  <ul class="tp-list" aria-label="Sponsori">
     {partners.map((p) => (
       <li>
         <a class="tp" href={p.url} data-track={`${p.name}|click`} title={`${p.name} · ${p.role}`}>

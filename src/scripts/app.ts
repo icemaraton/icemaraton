@@ -25,7 +25,7 @@ import type { SiteData } from '../data/types';
 import { derive, initialState, type State } from '../lib/derive';
 import { count, duration, fmtInt } from '../lib/format';
 import { views, type RegionName } from '../lib/views';
-import { codeOf, mainOf, partnerWallHtml, sponsorKey, sponsorLineHtml, visibleSponsors } from '../lib/sponsorViews';
+import { partnerWallHtml, sponsorKey, sponsorLineHtml, visibleSponsors } from '../lib/sponsorViews';
 import { LineBag, fillLine, groupFor, varsFor } from '../lib/lines';
 import { FALLBACK_LINE } from '../data/content';
 import type { TickerItem } from '../data/types';
@@ -56,7 +56,6 @@ if (demo) {
 let live: Live | null = null;
 let demoApi: DemoBackend | null = null;
 // /sponsori presentation: a visiting brand replaces the main partner; live sponsors stay out of the way.
-let brandPreview = false;
 
 if (!demo) state.bingoPick = loadPick();
 
@@ -80,7 +79,7 @@ const REBUILD = new Set<RegionName>(['heroRecent', 'ticker', 'todayFeed']);
 // ---- Sponsors from /mod (public_state 'sponsors'); null = keep the list built from site.ts ----
 let sponsorDrawn = '';
 function drawSponsors() {
-  if (!Array.isArray(data.sponsors) || brandPreview) return;
+  if (!Array.isArray(data.sponsors)) return;
   const now = Date.now();
   const list = visibleSponsors(data.sponsors, now, 'site');
   const key = sponsorKey(list, now);
@@ -90,36 +89,6 @@ function drawSponsors() {
   if (line) line.innerHTML = sponsorLineHtml(list);
   const wall = document.querySelector<HTMLElement>('#parteneri [data-demo="pw-demo"]');
   if (wall) wall.innerHTML = partnerWallHtml(list);
-  // The offer bar under the timer: updated in place (its text bindings stay alive).
-  const main = mainOf(list);
-  const bar = document.getElementById('oferta');
-  if (!bar) return;
-  const code = codeOf(main, now);
-  bar.hidden = !main || (!code && !main.url && !main.description);
-  if (!main) return;
-  bar.querySelectorAll<HTMLElement>('[data-sponsor="name"]').forEach((el) => { el.textContent = main.name; });
-  bar.querySelectorAll<HTMLElement>('[data-sponsor="code"]').forEach((el) => { el.textContent = code ?? ''; });
-  const desc = bar.querySelector<HTMLElement>('[data-sponsor-desc]');
-  if (desc) { desc.textContent = [main.description, code && main.codeNote ? `Cu codul: ${main.codeNote}.` : ''].filter(Boolean).join(' '); desc.hidden = !desc.textContent; }
-  const soc = bar.querySelector<HTMLElement>('[data-sponsor-soc]');
-  if (soc) {
-    const names: Record<string, string> = { website: 'Site', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', facebook: 'Facebook', discord: 'Discord' };
-    soc.replaceChildren(...Object.entries(main.socials ?? {}).filter(([, u]) => u).map(([k, u]) => {
-      const a = document.createElement('a');
-      a.href = u!; a.textContent = names[k] ?? k; a.target = '_blank'; a.rel = 'noopener'; a.dataset.track = `${main.name}|click`;
-      return a;
-    }));
-    soc.hidden = !soc.childElementCount;
-  }
-  const btn = bar.querySelector<HTMLElement>('[data-sponsor-code-btn]');
-  if (btn) { btn.hidden = !code; btn.dataset.track = `${main.name}|code_copy`; }
-  const cta = bar.querySelector<HTMLAnchorElement>('[data-sponsor-cta]');
-  if (cta) {
-    cta.hidden = !main.url;
-    if (main.url) cta.href = main.url;
-    cta.dataset.track = `${main.name}|click`;
-    cta.textContent = `${main.cta || 'Vezi oferta'} →`;
-  }
 }
 
 // The loader's snowflake turns forever: take it out once it has faded (0.45 s), so nothing keeps animating.
@@ -538,19 +507,9 @@ function setAutoSim(on: boolean) {
 // The presentation page steers the embedded demo site.
 window.addEventListener('message', (e) => {
   if (!demo || e.origin !== location.origin || e.data?.icemaraton !== 'demo') return;
-  const m = e.data as { scrollTo?: string; closeToast?: boolean; brand?: string };
+  const m = e.data as { scrollTo?: string; closeToast?: boolean };
   if (m.closeToast) set({ toast: null });
-  // Sponsor presentation: show the visiting brand everywhere the main partner appears.
-  if (typeof m.brand === 'string') {
-    brandPreview = true;
-    const brand = m.brand.trim().slice(0, 40) || site.sponsor.name;
-    const code = (brand.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() || 'BRAND') + '10';
-    const texts: Record<string, string> = {
-      name: brand, logo: brand.toUpperCase(), code,
-      pitch: `Reducere ${brand} cu codul de mai jos.`,
-    };
-    all('[data-sponsor]').forEach((el) => { const t = texts[el.dataset.sponsor!]; if (t !== undefined && el.textContent !== t) el.textContent = t; });
-  }
+  // Sponsor presentation: the visiting brand arrives through the demo data (brandEverything).
   if (m.scrollTo) {
     const behavior = reducedMotion.matches ? 'auto' : 'smooth';
     const el = m.scrollTo === 'top' ? null : document.getElementById(m.scrollTo);
@@ -577,7 +536,6 @@ function once<T>(key: string, run: () => Promise<T>): Promise<T> | undefined {
 }
 
 let spinTimer: number | undefined;
-let copyTimer: number | undefined;
 
 /** Rotate 5 full turns plus the offset that lands slice `idx` (slice 0 centred at the top) under the pointer. */
 function spinTo(idx: number, spinsLeft: number) {
@@ -713,15 +671,6 @@ const actions: Record<string, (arg: string, el: HTMLElement) => void> = {
     if (!live) return;
     once('code', () => live!.claimCode(code))?.then((r) => done(r.sponsor)).catch(fail);
   },
-
-  copyCode: () => {
-    const code = document.querySelector('#oferta [data-sponsor="code"]')?.textContent?.trim() || site.sponsor.code;
-    try { navigator.clipboard?.writeText(code).catch(() => {}); } catch { /* clipboard blocked */ }
-    set({ copied: true });
-    clearTimeout(copyTimer);
-    copyTimer = window.setTimeout(() => set({ copied: false }), 2000);
-  },
-
 
   // Demo panel (?demo): viewer and stream state, fake Twitch events.
   setViewer: (id) => { demoApi?.setViewer(id as State['viewer']); set({ menu: false }); },
