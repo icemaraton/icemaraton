@@ -38,7 +38,14 @@ interface DemoChallenge {
   wonRound?: number; wonPct?: string; doneAt?: number;
 }
 interface DemoRound { id: number; number: number; opensAt: number; closesAt: number; winnerId: number | null; items: { challengeId: number; votes: number }[] }
-interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean }
+/** A spin keeps its prize (migration 20261230100000): slices can be removed or moved later. */
+interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean; label?: string; sponsor?: string | null; isWin?: boolean }
+type DemoPrize = { short: string; full: string; win: string; sponsor: string | null; isWin: boolean; weight: number };
+const spinPrize = (p: DemoPrize | undefined) => ({ label: p?.win ?? '', sponsor: p?.sponsor ?? null, isWin: !!p?.isWin });
+/** What a spin won: its own copy, or (sample spins) the slice at its position. */
+const won = (s: { prizes: DemoPrize[] }, x: DemoSpin) => x.label !== undefined
+  ? { win: x.label, sponsor: x.sponsor ?? null, isWin: !!x.isWin }
+  : { win: s.prizes[x.prize]?.win ?? '', sponsor: s.prizes[x.prize]?.sponsor ?? null, isWin: !!s.prizes[x.prize]?.isWin };
 interface DemoRaffle {
   id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null; by: string; at: number;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
@@ -768,13 +775,13 @@ export class DemoBackend {
   prizesDue(s: DemoState) {
     const iso = (ms: number) => new Date(ms).toISOString();
     const due: { kind: string; id: number; login: string; prize: string; sponsor: string | null; at: string }[] = [
-      ...s.spins.filter((x) => !x.fulfilled && s.prizes[x.prize]?.isWin).map((x) => ({ kind: 'roata', id: x.id, login: x.user, prize: s.prizes[x.prize]?.win ?? '', sponsor: s.prizes[x.prize]?.sponsor ?? null, at: iso(x.at) })),
+      ...s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ kind: 'roata', id: x.id, login: x.user, prize: won(s, x).win, sponsor: won(s, x).sponsor, at: iso(x.at) })),
       ...s.bingo.draws.map((login, i) => ({ login, i })).filter((d) => !(s.bingo.given ?? []).includes(d.login))
         .map((d) => ({ kind: 'bingo', id: d.i, login: d.login, prize: s.bingo.prize, sponsor: s.bingo.prizeSponsor ?? null, at: iso(Date.now()) })),
       ...(s.raffles ?? []).flatMap((r) => r.draws.filter((d) => !d.given).map((d) => ({ kind: 'tombola', id: d.id, login: d.name, prize: r.prize, sponsor: r.sponsor, at: iso(d.at) }))),
     ];
     const given = [
-      ...s.spins.filter((x) => x.fulfilled && s.prizes[x.prize]?.isWin).map((x) => ({ kind: 'roata', login: x.user, prize: s.prizes[x.prize]?.win ?? '', given_at: iso(x.at) })),
+      ...s.spins.filter((x) => x.fulfilled && won(s, x).isWin).map((x) => ({ kind: 'roata', login: x.user, prize: won(s, x).win, given_at: iso(x.at) })),
       ...(s.bingo.given ?? []).map((login) => ({ kind: 'bingo', login, prize: s.bingo.prize, given_at: iso(Date.now()) })),
       ...(s.raffles ?? []).flatMap((r) => r.draws.filter((d) => d.given).map((d) => ({ kind: 'tombola', login: d.name, prize: r.prize, given_at: iso(d.given!), by: d.by }))),
     ].sort((a, b) => b.given_at.localeCompare(a.given_at)).slice(0, 15);
@@ -814,8 +821,9 @@ export class DemoBackend {
   }
   setPrizes(list: { short_label: string; full_label: string; win_label?: string; sponsor?: string; is_win?: boolean; weight?: number | string }[]) {
     this.mutate((s) => {
-      if (!Array.isArray(list) || list.length !== 8) fail('need_8');
+      if (!Array.isArray(list) || list.length < 2 || list.length > 16) fail('need_2_16');
       if (list.some((p) => !String(p.short_label ?? '').trim() || String(p.short_label).length > 16 || !String(p.full_label ?? '').trim())) fail('bad_prizes');
+      if (!list.some((p) => (Number(p.weight ?? 1) || 0) > 0)) fail('no_prizes');
       s.prizes = list.map((p) => ({
         short: String(p.short_label).trim(), full: String(p.full_label).trim(),
         win: String(p.win_label ?? '').trim() || String(p.full_label).trim(),
@@ -838,7 +846,7 @@ export class DemoBackend {
           codes_shown: s.codes.filter((c) => c.sponsor === name).length,
           code_claims: s.codes.filter((c) => c.sponsor === name).reduce((a, c) => a + c.claims, 0),
           double_hours: main ? s.promo.doubleHours : 0, donated_in_hours: main ? s.promo.donatedInHours : 0, peak_in_hours: main ? 3870 : null,
-          wins: s.spins.filter((x) => s.prizes[x.prize]?.sponsor === name && s.prizes[x.prize]?.isWin).length,
+          wins: s.spins.filter((x) => won(s, x).sponsor === name && won(s, x).isWin).length,
           milestones: s.goals.filter((g) => g.sponsor === name).length,
           milestones_unlocked: s.goals.filter((g) => g.sponsor === name && s.stats.raised >= g.threshold).length,
         };
@@ -974,7 +982,7 @@ export class DemoBackend {
       let pick = Math.random() * total, prize = 0;
       for (let i = 0; i < s.prizes.length; i++) { if (pick < s.prizes[i].weight) { prize = i; break; } pick -= s.prizes[i].weight; }
       if (dailyOk) s.viewer.spunDay = today(); else s.viewer.bonus -= 1;
-      s.spins.push({ id: ++s.seq, user: s.viewer.name, prize, at: Date.now(), fulfilled: false });
+      s.spins.push({ id: ++s.seq, user: s.viewer.name, prize, at: Date.now(), fulfilled: false, ...spinPrize(s.prizes[prize]) });
       return { prize, spinsLeft: s.viewer.bonus };
     });
   }
@@ -986,7 +994,7 @@ export class DemoBackend {
       const wins = s.prizes.map((p, i) => ({ p, i })).filter((x) => x.p.isWin);
       const sponsored = wins.filter((x) => x.p.sponsor);
       const w = pick(sponsored.length ? sponsored : wins);
-      s.spins.push({ id: ++s.seq, user: pick(NAMES), prize: w.i, at: Date.now(), fulfilled: false });
+      s.spins.push({ id: ++s.seq, user: pick(NAMES), prize: w.i, at: Date.now(), fulfilled: false, ...spinPrize(w.p) });
     });
   }
   /** n viewers claim the code on screen. */
@@ -1167,7 +1175,7 @@ export class DemoBackend {
       prizes: s.prizes.map((p, i) => [p.short, p.full, prizeColors[i] ?? '#F2F5FA', p.sponsor] as Prize),
       losePrize: s.prizes.findIndex((p) => !p.isWin),
       recentWins: [
-        ...s.spins.filter((x) => s.prizes[x.prize]?.isWin).map((x) => ({ user: x.user, prize: s.prizes[x.prize]?.win ?? '', at: x.at, sponsor: s.prizes[x.prize]?.sponsor ?? null })),
+        ...s.spins.filter((x) => won(s, x).isWin).map((x) => ({ user: x.user, prize: won(s, x).win, at: x.at, sponsor: won(s, x).sponsor })),
         ...(s.raffles ?? []).flatMap((r) => r.draws.map((d) => ({ user: d.name, prize: r.prize, at: d.at, sponsor: r.sponsor }))),
       ].sort((a, b) => b.at - a.at).slice(0, 4).map((x) => ({ user: x.user, prize: x.prize, ago: ago(x.at, now), sponsor: x.sponsor })),
       doubleSponsor: s.timer.doubleSponsor,
@@ -1312,7 +1320,7 @@ export class DemoBackend {
       pool: s.challenges.filter((c) => c.status === 'pool' && c.votable).map(toCh),
       scheduled: s.challenges.filter((c) => c.status === 'scheduled').map(toCh),
       suggestions: s.suggestions.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, body: x.body, created_at: iso(x.at)!, viewers: { login: x.user, display_name: x.user } })),
-      prizes: s.spins.filter((x) => !x.fulfilled && s.prizes[x.prize]?.isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: s.prizes[x.prize]?.win ?? '', is_win: true } })),
+      prizes: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: won(s, x).win, is_win: true } })),
       wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight })),
       codes: s.codes.map((c) => ({ code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims })),
       overlayKey: 'demo',

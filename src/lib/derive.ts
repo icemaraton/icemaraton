@@ -266,7 +266,8 @@ export function derive(s: State, d: SiteData) {
     : !wheelLive ? 'Roata se deschide odată cu maratonul.'
     : watched >= NEED ? 'Rotirea ta te așteaptă.'
     : `Încă ${count(NEED - watched, 'minut', 'minute')} până la rotire.`;
-  const prizes = d.prizes.map((p, i) => ({ short: p[0], color: p[2], rot: 'rotate(' + (i * 45 + 22.5 - 90) + 'deg)' }));
+  const segDeg = 360 / Math.max(1, d.prizes.length);
+  const prizes = d.prizes.map((p, i) => ({ short: p[0], color: p[2], rot: 'rotate(' + (i * segDeg + segDeg / 2 - 90) + 'deg)' }));
 
   // Toast
   let toastOn = false, toastEyebrow = '', toastText = '', toastColor = '#FFFFFF', toastBorder = '#FFFFFF';

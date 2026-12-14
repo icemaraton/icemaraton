@@ -76,6 +76,9 @@ const errors: Record<string, string> = {
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
+  need_2_16: 'Roata are între 2 și 16 felii.',
+  bad_prizes: 'Fiecare felie: text pe roată (max 16) și premiul.',
+  no_prizes: 'Cel puțin o felie cu șansa peste 0.',
   bad_manual: 'Un nume pe rând, max 40 de caractere; șanse între 1 și 1.000.',
   manual_too_many: 'Maxim 20.000 de șanse adăugate manual.',
   no_raffle: 'Tombola nu mai există. Reîncarcă pagina.',
@@ -303,7 +306,7 @@ let S: {
   goals: { title: string; threshold: number; unlocked_at: string | null; sponsor?: string | null; done_at?: string | null; clip_url?: string | null; scheduled_for?: string | null }[];
   /** Milestone list being edited (null = showing the saved list). */
   goalsDraft: { title: string; threshold: string; sponsor: string; done: boolean; clip: string; when: string }[] | null;
-  /** Wheel slices (8) as stored, and the copy being edited. */
+  /** Wheel slices (2–16) as stored, and the copy being edited. */
   wheel: { short_label: string; full_label: string; win_label: string | null; sponsor: string | null; is_win: boolean; weight: number }[];
   wheelDraft: { short_label: string; full_label: string; sponsor: string; is_win: boolean; weight: string }[] | null;
   codes: { code: string; sponsor: string | null; shown_at: string | null; expires_at: string | null; claims: number }[];
@@ -683,7 +686,7 @@ const CHECK: { key: string; label: string; card?: string; auto?: () => boolean }
   { key: 'chatline', label: 'Replicile în chat: da sau nu', card: 'replici' },
   { key: 'milestones', label: 'Milestone-urile finale', card: 'milestones' },
   { key: 'bingo', label: 'Bingo: cartonașul complet și premiul', card: 'bingo', auto: () => [9, 16, 25].includes(S.bingo?.items.length ?? 0) && !!S.bingo?.prize && !S.bingo.prize.startsWith('[') },
-  { key: 'wheel', label: 'Roata: cele 8 premii', card: 'roata-premii' },
+  { key: 'wheel', label: 'Roata: premiile', card: 'roata-premii' },
   { key: 'vote', label: 'Votul: lista verificată', card: 'pilot' },
   { key: 'plan', label: 'Program: înghețul 20–25 dec', card: 'plan', auto: () => (S.auto?.plan ?? []).some((x: any) => x.kind === 'freeze') },
   { key: 'alerts', label: 'Alerte în Discord', card: 'alerte', auto: () => !!S.auto?.hasWebhook },
@@ -1947,17 +1950,22 @@ function render() {
     })() : ''}`,
     'roata-premii': () => `
     <section class="card wide" id="roata-premii">
-      <h2>Premiile roții ${tip('Pe roată max. 16 caractere. Șansa 0 = nu iese.')}</h2>
+      <h2>Premiile roții ${tip('Între 2 și 16 felii, în ordinea de pe roată. Pe roată max. 16 caractere. Șansa 0 = nu iese.')}</h2>
       ${simBox(testBtn('me_sub', S.me?.is_subscriber ? 'Eu: neabonat' : 'Eu: abonat', { on: !S.me?.is_subscriber }, S.me?.is_subscriber ? 'Pe site apari neabonat.' : 'Pe site apari abonat.') + testBtn('me_watch', 'Eu: +2 h privit', { minutes: 120 }, 'Ai 2 ore privite azi: roata e deblocată.'), '')}
-      <ul class="list">${wheelRows().map((p, i) => `<li>
+      <ul class="list">${(() => { const W = wheelRows(); return W.map((p, i) => `<li>
         <span class="d-no">${i + 1}</span>
-        <input class="field" data-wheel="short_label" data-i="${i}" value="${esc(p.short_label)}" maxlength="16" aria-label="Pe roată, felia ${i + 1}" style="flex:0 1 130px;min-width:0">
-        <input class="field" data-wheel="full_label" data-i="${i}" value="${esc(p.full_label)}" maxlength="80" aria-label="Premiul, felia ${i + 1}" style="flex:1 1 200px;min-width:0">
+        <input class="field" data-wheel="short_label" data-i="${i}" value="${esc(p.short_label)}" maxlength="16" placeholder="pe roată" aria-label="Pe roată, felia ${i + 1}" style="flex:0 1 130px;min-width:0">
+        <input class="field" data-wheel="full_label" data-i="${i}" value="${esc(p.full_label)}" maxlength="80" placeholder="premiul" aria-label="Premiul, felia ${i + 1}" style="flex:1 1 200px;min-width:0">
         <input class="field" data-wheel="sponsor" data-i="${i}" value="${esc(p.sponsor)}" maxlength="60" placeholder="de la" autocomplete="off" aria-label="Sponsorul, felia ${i + 1}" style="flex:0 1 170px;min-width:0">
         <label class="opt opt-s"><input type="checkbox" data-wheel="is_win" data-i="${i}" ${p.is_win ? 'checked' : ''}> câștig</label>
         <label class="opt opt-s">șansa<input class="field" type="number" min="0" max="9999" data-wheel="weight" data-i="${i}" value="${esc(p.weight)}" style="width:80px"></label>
-      </li>`).join('')}</ul>
-      <div class="row"><button class="btn-primary" data-act="wheelSave">Salvează premiile</button>${S.wheelDraft ? '<button class="btn-ghost" data-act="wheelCancel">Renunță</button><span class="muted">Modificări nesalvate</span>' : ''}</div>
+        <span class="wh-move">
+          <button class="btn-ghost btn-s" data-act="wheelMove" data-i="${i}" data-d="-1"${i === 0 ? ' disabled' : ''} aria-label="Mută felia ${i + 1} mai sus">↑</button>
+          <button class="btn-ghost btn-s" data-act="wheelMove" data-i="${i}" data-d="1"${i === W.length - 1 ? ' disabled' : ''} aria-label="Mută felia ${i + 1} mai jos">↓</button>
+          <button class="btn-ghost btn-s btn-danger" data-act="wheelDel" data-i="${i}"${W.length <= 2 ? ' disabled' : ''} aria-label="Scoate felia ${i + 1}">Scoate</button>
+        </span>
+      </li>`).join(''); })()}</ul>
+      <div class="row"><button class="btn-ghost" data-act="wheelAdd"${wheelRows().length >= 16 ? ' disabled' : ''}>Adaugă o felie</button><button class="btn-primary" data-act="wheelSave">Salvează premiile</button>${S.wheelDraft ? '<button class="btn-ghost" data-act="wheelCancel">Renunță</button><span class="muted">Modificări nesalvate</span>' : ''}</div>
     </section>`,
     'raport': () => `
     <section class="card wide" id="raport">
@@ -2174,6 +2182,26 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     S.wheelDraft = null;
   },
   wheelCancel: () => { S.wheelDraft = null; render(); },
+  wheelAdd: () => {
+    const W = editWheel();
+    if (W.length >= 16) return;
+    W.push({ short_label: '', full_label: '', sponsor: '', is_win: true, weight: '1' });
+    releaseField(); resetTyped = true; render();
+    (document.querySelector(`[data-wheel="short_label"][data-i="${W.length - 1}"]`) as HTMLInputElement | null)?.focus();
+  },
+  wheelDel: (el) => {
+    const W = editWheel();
+    if (W.length <= 2) return;
+    W.splice(Number(el.dataset.i), 1);
+    releaseField(); resetTyped = true; render();
+  },
+  wheelMove: (el) => {
+    const W = editWheel(), i = Number(el.dataset.i), j = i + Number(el.dataset.d);
+    if (j < 0 || j >= W.length) return;
+    [W[i], W[j]] = [W[j], W[i]];
+    releaseField(); resetTyped = true; render();
+    (document.querySelector(`[data-act="wheelMove"][data-i="${j}"][data-d="${el.dataset.d}"]`) as HTMLButtonElement | null)?.focus();
+  },
   codeShow: async () => {
     const r: any = await call('mod_code_show', { p_sponsor: val('codeSponsor'), p_minutes: num('codeMin') || 10 }, 'Cod nou pe stream.');
     if (r?.code) say(`Codul pe stream: ${r.code}`);
