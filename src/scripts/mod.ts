@@ -1622,8 +1622,8 @@ function overlayHtml(): string {
   const control = base + '?scene=control';
   const piece = (id: string, withKey: boolean) => base + '?' + [withKey && key ? `key=${key}` : '', `part=${id}`].filter(Boolean).join('&');
   const pieces = `<section class="card wide" id="overlay-piese">
-    <h2>Piesele overlay-ului, una câte una ${tip('Browser Source la mărimea scrisă (2K; în paranteză 1080p).\nLa final de link: &scale=1.2 mai mare, &calm=1 fără animații.')}</h2>
-    <ul class="list">${overlayPieces.map((x, i) => `<li style="align-items:flex-start"><span class="grow"><strong>${esc(x.label)}</strong> <span class="pill off">${Math.round(x.w * 4 / 3)} × ${Math.round(x.h * 4 / 3)}</span> <span class="muted">(${x.w} × ${x.h})</span>${x.key ? ' <span class="pill warn">cheie privată</span>' : ''}<br><span class="muted">${esc(x.what)}</span>
+    <h2>Piesele overlay-ului, una câte una ${tip('Browser Source la mărimea scrisă (de 2 ori mai mare, ca să fie clar), apoi micșorat în OBS la mărimea de pe ecran.\nLa final de link: &scale=1.2 mai mare, &calm=1 fără animații.')}</h2>
+    <ul class="list">${overlayPieces.map((x, i) => `<li style="align-items:flex-start"><span class="grow"><strong>${esc(x.label)}</strong> <span class="pill off">${x.w * 2} × ${x.h * 2}</span> <span class="muted">pe ecran 2K: ${Math.round(x.w * 4 / 3)} × ${Math.round(x.h * 4 / 3)}</span>${x.key ? ' <span class="pill warn">cheie privată</span>' : ''}<br><span class="muted">${esc(x.what)}</span>
       <input class="field" readonly value="${esc(piece(x.id, !!x.key))}" id="ovp${i}" aria-label="Linkul pentru ${esc(x.label)}" style="width:100%;margin-top:6px"></span>
       <span class="pair" style="flex-direction:column;align-items:stretch"><button class="btn-ghost" data-act="copyOvp" data-i="${i}">Copiază</button><a class="btn btn-ghost" href="${esc(base + '?demo&frame=1&part=' + x.id)}" target="_blank" rel="noopener">De așezat</a></span></li>`).join('')}</ul>
   </section>`;
