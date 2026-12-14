@@ -24,9 +24,10 @@ const demo = params.has('demo');
 
 /** Where the OBS sources go (px in the 1920×1080 scene). */
 export const HOLES = { game: { x: 48, y: 45, w: 1344, h: 756 }, cam: { x: 1440, y: 45, w: 432, h: 243 } };
-// Owner, 14 Dec 2026: a bigger game, a slimmer right column, a shorter sponsor strip. Every value is a
+// Owner, 14 Dec 2026: a bigger game, a slimmer right column, a shorter sponsor strip (then 20% less
+// again: 174 tall, its bottom in line with «Donează și alegi»). Every value is a
 // multiple of 3, so the 2K source (×4/3) lands on whole pixels.
-const BOX = { timer: { x: 1440, y: 306, w: 432, h: 180 }, tasks: { x: 1440, y: 504, w: 432, h: 531 }, spon: { x: 48, y: 819, w: 1344, h: 216 } };
+const BOX = { timer: { x: 1440, y: 306, w: 432, h: 180 }, tasks: { x: 1440, y: 504, w: 432, h: 531 }, spon: { x: 48, y: 861, w: 1344, h: 174 } };
 
 document.getElementById('compact')!.hidden = true;
 const root = document.getElementById('control')!;

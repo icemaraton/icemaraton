@@ -551,7 +551,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       @keyframes sccIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
       .scc-more { margin: 6px 0 0; font-size: 18px; color: #6B7A90; }
       /* Sponsor strip: solid like the other panels, logos in solid boxes (owner, 24 Nov: readable on any photo). */
-      .scc-spon { display: flex; align-items: center; gap: 24px; padding: 14px 20px;
+      .scc-spon { display: flex; align-items: center; gap: 20px; padding: 12px 18px;
         background: #08101A; border: 1px solid rgba(220, 240, 255, .14);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 8px 30px rgba(0, 0, 0, .22); }
       .scc-spon .scc-logo { background: #0C141E; border-color: #1C2A3A; }
@@ -563,15 +563,15 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       /* Sponsori: one box, one at a time, fading; next to it the next milestone (owner, 14 Dec 2026). */
       .scc-one { flex: 0 0 600px; height: 100%; }
       .scc-one .scc-logo { width: 100%; padding: 0; }
-      .scc-one .scc-logo img { max-width: 76%; max-height: 52%; }
+      .scc-one .scc-logo img { max-width: 76%; max-height: 62%; }
       .scc-one .scc-logo span { font: italic 800 40px 'Barlow Condensed', sans-serif; color: #C9D6E6; }
-      .scc-mile { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 14px 22px; background: #0C141E; border: 2px solid #1C2A3A; }
+      .scc-mile { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 10px 20px; background: #0C141E; border: 2px solid #1C2A3A; }
       .scc-mhead { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
       .scc-mhead b { font: italic 800 22px 'Barlow Condensed', sans-serif; letter-spacing: .06em; color: #F2F5FA; white-space: nowrap; }
-      .scc-mtitle { margin: 6px 0 0; font: italic 900 36px/1.02 'Barlow Condensed', sans-serif; text-transform: uppercase; color: #F2F5FA; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      .scc-mbar { margin-top: 12px; height: 12px; background: #1A2230; }
+      .scc-mtitle { margin: 4px 0 0; font: italic 900 32px/1.05 'Barlow Condensed', sans-serif; text-transform: uppercase; color: #F2F5FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .scc-mbar { margin-top: 10px; height: 10px; background: #1A2230; }
       .scc-mbar span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #1E6BFF, var(--ice)); transition: width .8s ease; }
-      .scc-mof { margin: 6px 0 0; font-size: 19px; color: #AEB8C7; }
+      .scc-mof { margin: 5px 0 0; font-size: 18px; color: #AEB8C7; }
       .scc-snow { position: absolute; inset: 0; pointer-events: none; }
       .scc-ice { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; transition: opacity .3s; }
       .scc-toast { position: absolute; padding: 2px 14px; background: #0B1018; border: 2px solid var(--ice); font-size: 18px; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .4s; pointer-events: none; }
