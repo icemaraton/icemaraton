@@ -59,7 +59,12 @@ root.innerHTML = `
   </section>
   <section class="scc-panel scc-spon" id="scc-spon" style="${pos(BOX.spon)}">
     <div class="scc-one" data-spon></div>
-    <div class="scc-two" data-supp></div>
+    <div class="scc-mile">
+      <p class="scc-mhead"><span class="scc-lbl" data-mtag>Următorul milestone</span><b data-mleft></b></p>
+      <p class="scc-mtitle" data-mtitle></p>
+      <div class="scc-mbar"><span data-mbar></span></div>
+      <p class="scc-mof" data-mof></p>
+    </div>
   </section>
   <canvas class="scc-snow" data-snow width="1920" height="1080"></canvas>
   <div class="scc-toast" data-toast style="left:${HOLES.cam.x + 16}px;top:${HOLES.cam.y + HOLES.cam.h - 46}px;max-width:${HOLES.cam.w - 32}px"></div>
@@ -112,21 +117,26 @@ function drawTimer() {
   if (root.dataset.state !== st) root.dataset.state = st;
   // The whole sum raised so far (not the step to the next milestone).
   setText($('[data-raised]'), data.raised || '0 €');
+  // Next milestone, in the sponsor strip (owner, 14 Dec 2026: in place of the partner boxes).
+  setText($('[data-mtag]'), v.allGoalsDone ? 'Toate milestone-urile' : 'Următorul milestone');
+  setText($('[data-mleft]'), v.nextLeft.toUpperCase());
+  setText($('[data-mtitle]'), v.hasNextGoal ? v.nextNoTitle : 'Deblocate!');
+  setText($('[data-mof]'), v.nextOf);
+  const bar = $('[data-mbar]');
+  if (bar.style.width !== v.nextBar) bar.style.width = v.nextBar;
 }
 
-// ---- Sponsors (owner, 14 Dec 2026): one big box for the Sponsori, one at a time, and next to it
-// two boxes for the Parteneri, two at a time. Each stays SPON_MS, then fades out and in (no slides).
-// The Sponsori box shows only real sponsors (one «LOGO» if there are none); the two partner boxes
-// keep «LOGO» in an empty place, like the site.
+// ---- Sponsors (owner, 14 Dec 2026): one box, the Sponsori one at a time, each SPON_MS, then a fade
+// out and in (no slides). Only real sponsors (one «LOGO» if there are none). No partner boxes: the
+// next milestone sits next to it instead.
 type Logo = { name: string; logo: string | null };
 const SPON_MS = 12_000;
 const FADE_MS = 1_000;
 const EMPTY: Logo = { name: 'LOGO', logo: null };
 const logoHtml = (s: Logo) => `<div class="scc-logo" data-n="${esc(s.name.trim().toLowerCase())}">${s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s.name || 'LOGO').toUpperCase())}</span>`}</div>`;
-function sponsorLists(): { partners: Logo[]; supp: Logo[] } {
+function sponsorList(): Logo[] {
   const list: Sponsor[] = data.sponsors ? visibleSponsors(data.sponsors, Date.now(), 'overlay') : [];
-  const pick = (t: Sponsor['tier']) => list.filter((s) => s.tier === t).map((s) => ({ name: s.name, logo: s.logo }));
-  return { partners: pick('partner'), supp: pick('supporter') };
+  return list.filter((s) => s.tier === 'partner').map((s) => ({ name: s.name, logo: s.logo }));
 }
 /** Gold outline on the logo of the sponsor who offers this Ora dublă. */
 function markLit() {
@@ -166,16 +176,11 @@ class Fader {
   }
 }
 const sponBox = new Fader($('[data-spon]'), 1);
-const suppBox = new Fader($('[data-supp]'), 2);
 function drawSponsors() {
-  const s = sponsorLists();
-  sponBox.set(s.partners);
-  suppBox.set(s.supp);
+  sponBox.set(sponsorList());
   markLit();
 }
 window.setInterval(() => sponBox.next(), SPON_MS);
-// Half a turn later, so the two sides never fade at the same moment.
-window.setTimeout(() => window.setInterval(() => suppBox.next(), SPON_MS), SPON_MS / 2);
 
 // ---- «Donează și alegi» -------------------------------------------------------------
 const knownTasks = new Set<number>();
