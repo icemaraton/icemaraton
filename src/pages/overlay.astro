@@ -38,6 +38,34 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Overlay · ICEMARATON</title>
+    <script is:inline>
+      // A deploy replaces the hashed script files. A page loaded during the switch-over can ask for a file
+      // that is gone and stay blank in OBS. Inline (so it can't go missing itself): when one of this site's
+      // scripts or styles fails to load, reload after 3 s, then 10 s, 30 s, then every minute.
+      (function () {
+        var KEY = 'ovRetry', waiting = false;
+        function retry() {
+          if (waiting) return;
+          waiting = true;
+          var n = 0;
+          try { n = Number(sessionStorage.getItem(KEY)) || 0; sessionStorage.setItem(KEY, String(n + 1)); } catch (e) {}
+          setTimeout(function () { location.reload(); }, [3, 10, 30, 60][Math.min(n, 3)] * 1000);
+        }
+        addEventListener('error', function (e) {
+          var t = e.target;
+          if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+          var url = t.src || t.href || '';
+          if (url.indexOf(location.origin) === 0) retry();
+        }, true);
+        addEventListener('unhandledrejection', function (e) {
+          var m = String((e.reason && e.reason.message) || e.reason || '');
+          if (/dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(m)) retry();
+        });
+        addEventListener('vite:preloadError', retry);
+        // Loaded fine for a minute: start counting from zero again.
+        addEventListener('load', function () { setTimeout(function () { if (!waiting) try { sessionStorage.removeItem(KEY); } catch (e) {} }, 60000); });
+      })();
+    </script>
     <style is:global>
       :root { --ice: #3FD0FF; --scale: 1; --edge: 24px; }
       html, body { margin: 0; background: transparent; color: #F2F5FA; font-family: Barlow, sans-serif; overflow: hidden; }
