@@ -299,6 +299,11 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       @keyframes bpop { 0% { opacity: 0; transform: scale(.6) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.06) rotate(-3deg); } 100% { opacity: 1; transform: rotate(-3deg); } }
       .ov-promo { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 4px 12px; background: rgba(5,6,8,.8); font-size: 14px; color: #AEB8C7; opacity: 0; transition: opacity .8s; }
       .ov-promo.show { opacity: 1; }
+      /* «Sponsorii» piece (?part=sponsors, owner 14 Dec 2026): one box, the Sponsori one at a time, fading. */
+      .ov-spon { position: absolute; left: 8px; top: 8px; width: 524px; height: 184px; box-sizing: border-box; background: #08101A; border: 2px solid #1C2A3A; }
+      .ov-spon-in { width: 100%; height: 100%; display: grid; place-items: center; }
+      .ov-spon-in img { display: block; max-width: 76%; max-height: 56%; object-fit: contain; }
+      .ov-spon-in span { font: italic 800 40px 'Barlow Condensed', sans-serif; color: #C9D6E6; }
       .ov-promo strong { color: #F2F5FA; letter-spacing: .06em; }
       .ov-promo { max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
       .ov-code { position: absolute; left: 24px; bottom: 170px; width: 400px; padding: 14px 18px; background: rgba(5,6,8,.94); border: 1px solid #2A3445; opacity: 0; transition: opacity .6s; }
@@ -657,6 +662,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
         <p class="m-of" data-mof></p>
       </div>
       <p class="ov-promo" data-part="promo">Cu sprijinul <strong></strong><span data-pline></span></p>
+      <div class="ov-spon" data-part="sponsors"><div class="ov-spon-in" data-spon></div></div>
     </div>
 
     <!-- Pause scene (?scene=brb) -->

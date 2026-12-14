@@ -87,6 +87,7 @@ function draw() {
   const v = derive({ ...initialState(), now: Date.now() }, view);
   if (brb) return drawBrb(v);
   drawTimer(v, view);
+  drawSponsorPiece();
   // Next milestone
   setText($('[data-mtag]'), v.allGoalsDone ? 'TOATE MILESTONE-URILE' : 'URMĂTORUL MILESTONE');
   setText($('[data-mleft]'), v.nextLeft.toUpperCase());
@@ -537,6 +538,43 @@ function showCode(c: { code: string; sponsor: string | null; expires_at: string 
   codeTimer = window.setInterval(tick, 1000);
   window.setTimeout(() => { if (shownCode === c.code) { el.classList.remove('show'); clearInterval(codeTimer); } }, Math.max(5_000, Math.min(codeSecs * 1000, end - Date.now())));
 }
+
+// ---- «Sponsorii» piece (?part=sponsors): the Sponsori one at a time -------------------------
+// Same as the box in «Camera de control»: 12 s each, then a 1 s fade out and in; only real sponsors
+// (one «LOGO» if there are none). Its own Browser Source (owner, 14 Dec 2026).
+const SPON_MS = 12_000;
+const SPON_FADE = 1_000;
+const sponEl = show.has('sponsors') ? $('[data-spon]') : null;
+let sponList: { name: string; logo: string | null }[] = [];
+let sponKey = '';
+let sponAt = 0;
+let sponBusy = false;
+const sponHtml = () => {
+  const s = sponList[sponAt % sponList.length];
+  return s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s.name || 'LOGO').toUpperCase())}</span>`;
+};
+function drawSponsorPiece() {
+  if (!sponEl) return;
+  const real = visibleSponsors(data.sponsors, Date.now(), 'overlay').filter((s) => s.tier === 'partner').map((s) => ({ name: s.name, logo: s.logo }));
+  const list = real.length ? real : [{ name: 'LOGO', logo: null }];
+  const key = JSON.stringify(list);
+  if (key === sponKey) return;
+  const cur = sponList[sponAt]?.name;
+  sponKey = key; sponList = list;
+  sponAt = Math.max(0, list.findIndex((s) => s.name === cur));
+  if (!sponBusy) sponEl.innerHTML = sponHtml();
+}
+if (sponEl) window.setInterval(() => {
+  if (sponList.length <= 1 || sponBusy) return;
+  sponAt = (sponAt + 1) % sponList.length;
+  sponBusy = true;
+  const out = sponEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SPON_FADE, easing: 'ease-in-out', fill: 'forwards' });
+  out.onfinish = () => {
+    sponEl.innerHTML = sponHtml();
+    out.cancel();
+    sponEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SPON_FADE, easing: 'ease-in-out' }).onfinish = () => { sponBusy = false; };
+  };
+}, SPON_MS);
 
 // ---- Quiet partner line every few minutes -------------------------------------------
 // The sponsors marked «pe overlay» on /mod take turns, each with its own line.

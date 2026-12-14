@@ -160,5 +160,6 @@ export const overlayPieces: { id: string; label: string; what: string; w: number
   { id: 'vote', label: 'Votul live', what: 'Cât e deschis votul.', w: 400, h: 330 },
   { id: 'code', label: 'Codul secret', what: 'Când arătați un cod. Link privat.', w: 460, h: 170, key: true },
   { id: 'promo', label: 'Linia sponsorului', what: 'Un sponsor, la 10 minute.', w: 520, h: 60 },
+  { id: 'sponsors', label: 'Sponsorii', what: 'Câte un sponsor, la 12 secunde.', w: 540, h: 200 },
   { id: 'draw', label: 'Tragerea la sorți', what: 'Tombola și bingo. Are sunet.', w: 960, h: 540 },
 ];
