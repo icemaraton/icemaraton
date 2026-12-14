@@ -546,9 +546,13 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .scc-logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
       .scc-logo span { max-width: 100%; text-align: center; line-height: 1.15; color: #8A8470; font-size: 24px; }
       .scc-logo.lit { border-color: #E6C46A; }
-      .scc-car { position: relative; overflow: hidden; height: 100%; } .scc-car.p { flex: 1; } .scc-car.p .scc-logo span { font: italic 800 40px 'Barlow Condensed', sans-serif; color: #F2F5FA; } .scc-car.s { flex: 0 0 300px; height: 80%; }
-      .scc-car.s .scc-logo span { font-size: 20px; }
-      .scc-pg { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      /* Sponsori: one big box, one at a time; Parteneri: two boxes next to it. Both fade (owner, 14 Dec 2026). */
+      .scc-one { flex: 1; height: 100%; }
+      .scc-one .scc-logo { width: 100%; padding: 0; }
+      .scc-one .scc-logo img { max-width: 72%; max-height: 54%; }
+      .scc-one .scc-logo span { font: italic 800 44px 'Barlow Condensed', sans-serif; color: #C9D6E6; }
+      .scc-two { flex: 0 0 300px; height: 80%; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .scc-two .scc-logo span { font-size: 20px; }
       .scc-snow { position: absolute; inset: 0; pointer-events: none; }
       .scc-ice { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; transition: opacity .3s; }
       .scc-toast { position: absolute; padding: 2px 14px; background: #0B1018; border: 2px solid var(--ice); font-size: 18px; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .4s; pointer-events: none; }

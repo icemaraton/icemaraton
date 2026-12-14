@@ -58,8 +58,8 @@ root.innerHTML = `
     <div class="scc-queue" data-queue></div>
   </section>
   <section class="scc-panel scc-spon" id="scc-spon" style="${pos(BOX.spon)}">
-    <div class="scc-car p" data-partners></div>
-    <div class="scc-car s" data-supp></div>
+    <div class="scc-one" data-spon></div>
+    <div class="scc-two" data-supp></div>
   </section>
   <canvas class="scc-snow" data-snow width="1920" height="1080"></canvas>
   <div class="scc-toast" data-toast style="left:${HOLES.cam.x + 16}px;top:${HOLES.cam.y + HOLES.cam.h - 46}px;max-width:${HOLES.cam.w - 32}px"></div>
@@ -114,9 +114,15 @@ function drawTimer() {
   setText($('[data-raised]'), data.raised || '0 €');
 }
 
-// ---- Sponsors: Sponsori and Parteneri, two at a time each (no main sponsor since 11 Dec 2026) ----
+// ---- Sponsors (owner, 14 Dec 2026): one big box for the Sponsori, one at a time, and next to it
+// two boxes for the Parteneri, two at a time. Each stays SPON_MS, then fades out and in (no slides).
+// The Sponsori box shows only real sponsors (one «LOGO» if there are none); the two partner boxes
+// keep «LOGO» in an empty place, like the site.
 type Logo = { name: string; logo: string | null };
-const logoHtml = (s: Logo | null, cls = '') => `<div class="scc-logo ${cls}" data-n="${esc((s?.name ?? '').trim().toLowerCase())}">${s?.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s?.name || 'LOGO').toUpperCase())}</span>`}</div>`;
+const SPON_MS = 12_000;
+const FADE_MS = 1_000;
+const EMPTY: Logo = { name: 'LOGO', logo: null };
+const logoHtml = (s: Logo) => `<div class="scc-logo" data-n="${esc(s.name.trim().toLowerCase())}">${s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.name)}">` : `<span>${esc((s.name || 'LOGO').toUpperCase())}</span>`}</div>`;
 function sponsorLists(): { partners: Logo[]; supp: Logo[] } {
   const list: Sponsor[] = data.sponsors ? visibleSponsors(data.sponsors, Date.now(), 'overlay') : [];
   const pick = (t: Sponsor['tier']) => list.filter((s) => s.tier === t).map((s) => ({ name: s.name, logo: s.logo }));
@@ -127,43 +133,49 @@ function markLit() {
   const by = root.dataset.state === 'double' ? (view(data).doubleSponsor ?? '').trim().toLowerCase() : '';
   document.querySelectorAll<HTMLElement>('#scc-spon .scc-logo').forEach((el) => el.classList.toggle('lit', !!by && el.dataset.n === by));
 }
-class Carousel {
-  private off = 0;
-  private key = '';
+/** `per` logos at a time from a list, fading to the next group. */
+class Fader {
   private list: Logo[] = [];
-  constructor(private el: HTMLElement) {}
+  private key = '';
+  private at = 0;
+  private busy = false;
+  constructor(private el: HTMLElement, private per: number) {}
+  private html() { return Array.from({ length: this.per }, (_, i) => logoHtml(this.list[(this.at + i) % this.list.length])).join(''); }
   set(list: Logo[]) {
-    const padded = list.length >= 2 ? list : [...list, ...Array.from({ length: 2 - list.length }, () => ({ name: 'LOGO', logo: null }))];
-    const key = JSON.stringify(padded);
+    const full = list.length >= this.per ? list : [...list, ...Array.from({ length: this.per - list.length }, () => EMPTY)];
+    const key = JSON.stringify(full);
     if (key === this.key) return;
-    this.key = key; this.list = padded; this.off = 0;
-    this.el.innerHTML = this.page(0);
+    // The logo on screen stays if it's still on the list; otherwise start from the first.
+    const cur = this.list[this.at]?.name;
+    this.key = key; this.list = full;
+    const keep = full.findIndex((s) => s.name === cur);
+    this.at = keep >= 0 ? keep - (keep % this.per) : 0;
+    if (!this.busy) this.el.innerHTML = this.html();
   }
-  private page(off: number) { return `<div class="scc-pg">${[0, 1].map((i) => logoHtml(this.list[(off + i) % this.list.length])).join('')}</div>`; }
   next() {
-    if (this.list.length <= 2) return;
-    this.off = (this.off + 2) % this.list.length;
-    const old = this.el.firstElementChild as HTMLElement | null;
-    this.el.insertAdjacentHTML('beforeend', this.page(this.off));
-    const nw = this.el.lastElementChild as HTMLElement;
-    markLit();
-    if (!old) return;
-    if (calm) { old.remove(); nw.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 }); return; }
-    const o: KeyframeAnimationOptions = { duration: 900, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' };
-    old.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-108%)' }], o).onfinish = () => old.remove();
-    nw.animate([{ transform: 'translateX(108%)' }, { transform: 'translateX(0)' }], o);
+    if (this.list.length <= this.per || this.busy) return;
+    this.at = (this.at + this.per) % this.list.length;
+    this.busy = true;
+    const out = this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'ease-in-out', fill: 'forwards' });
+    out.onfinish = () => {
+      this.el.innerHTML = this.html();
+      markLit();
+      out.cancel();
+      this.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-in-out' }).onfinish = () => { this.busy = false; };
+    };
   }
 }
-const partners = new Carousel($('[data-partners]'));
-const supp = new Carousel($('[data-supp]'));
+const sponBox = new Fader($('[data-spon]'), 1);
+const suppBox = new Fader($('[data-supp]'), 2);
 function drawSponsors() {
   const s = sponsorLists();
-  partners.set(s.partners);
-  supp.set(s.supp);
+  sponBox.set(s.partners);
+  suppBox.set(s.supp);
   markLit();
 }
-window.setInterval(() => partners.next(), 8000);
-window.setTimeout(() => window.setInterval(() => supp.next(), 8000), 1500);
+window.setInterval(() => sponBox.next(), SPON_MS);
+// Half a turn later, so the two sides never fade at the same moment.
+window.setTimeout(() => window.setInterval(() => suppBox.next(), SPON_MS), SPON_MS / 2);
 
 // ---- «Donează și alegi» -------------------------------------------------------------
 const knownTasks = new Set<number>();
