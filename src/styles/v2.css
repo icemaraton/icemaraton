@@ -170,7 +170,12 @@
 /* The Sponsori's logos under the title: calm, no motion, no label (no main sponsor since 11 Dec 2026). */
 .sponsor-line { position: relative; z-index: 7; margin: 12px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 28px; }
 .title-partners { display: flex; align-items: center; }
-.tp-list { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 18px; }
+.tp-list { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
+/* Room and a thin line between the logos (owner, 14 Dec 2026: they felt cramped). */
+.tp-list > li { position: relative; padding: 0 28px; }
+.tp-list > li:first-child { padding-left: 0; }
+.tp-list > li:last-child { padding-right: 0; }
+.tp-list > li + li::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 28px; margin-top: -14px; background: #2A3445; }
 .tp { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; opacity: 0.86; transition: opacity var(--m-fast) var(--m-ease); }
 .tp:hover, .tp:focus-visible { opacity: 1; }
 .tp img { display: block; height: 40px; width: auto; max-width: 150px; object-fit: contain; }
@@ -201,7 +206,8 @@
 }
 @container page (max-width: 760px) {
   .sponsor-line { margin-top: 6px; flex-direction: column; gap: 2px; }
-  .tp-list { gap: 12px; }
+  .tp-list > li { padding: 0 10px; }
+  .tp-list > li + li::before { height: 20px; margin-top: -10px; }
   .tp img { height: 28px; max-width: 80px; }
   .tp-empty { min-width: 56px; height: 24px; padding: 0 6px; }
   .addtime .rates { flex-wrap: wrap; gap: 6px; }
