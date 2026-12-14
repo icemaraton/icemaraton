@@ -117,6 +117,7 @@ const errors: Record<string, string> = {
   discord_has_entry: 'Are deja o postare pe listă.',
   discord_winner: 'A câștigat: rămâne pe listă.',
   discord_entries_open: 'Pe stream doar la extragere.',
+  bad_ticket_raffle: 'Biletul trebuie să fie pentru o tombolă cu puncte de canal.',
   raffle_one_winner: 'Un singur câștigător.',
   bad_test_amount: 'Sumă nevalidă.',
   test_backup_missing: 'Copia lipsește. Scrie-i lui barsmin.',
@@ -280,7 +281,7 @@ interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: stri
 interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null; edited?: string | null }
 interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
-  points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number;
+  points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number; tickets?: number;
   on_stream?: boolean; ended_at?: string | null;
   discord_channel?: string | null; discord_guild?: string | null; discord_error?: string | null; discord_read_at?: string | null;
   posts?: DiscordPost[] | null; posts_pending?: number;
@@ -307,8 +308,8 @@ let S: {
   /** Milestone list being edited (null = showing the saved list). */
   goalsDraft: { title: string; threshold: string; sponsor: string; done: boolean; clip: string; when: string }[] | null;
   /** Wheel slices (2–16) as stored, and the copy being edited. */
-  wheel: { short_label: string; full_label: string; win_label: string | null; sponsor: string | null; is_win: boolean; weight: number }[];
-  wheelDraft: { short_label: string; full_label: string; sponsor: string; is_win: boolean; weight: string }[] | null;
+  wheel: { short_label: string; full_label: string; win_label: string | null; sponsor: string | null; is_win: boolean; weight: number; raffle_id: number | null }[];
+  wheelDraft: { short_label: string; full_label: string; sponsor: string; is_win: boolean; weight: string; raffle: string }[] | null;
   codes: { code: string; sponsor: string | null; shown_at: string | null; expires_at: string | null; claims: number }[];
   overlayKey: string | null;
   report: any;
@@ -389,7 +390,16 @@ function resizeBingo(n: number): boolean {
   return true;
 }
 const goalRows = () => S.goalsDraft ?? S.goals.map((g) => ({ title: g.title, threshold: String(g.threshold), sponsor: g.sponsor ?? '', done: !!g.done_at, clip: g.clip_url ?? '', when: g.scheduled_for ?? '' }));
-const wheelRows = () => S.wheelDraft ?? S.wheel.map((p) => ({ short_label: p.short_label, full_label: p.full_label, sponsor: p.sponsor ?? '', is_win: p.is_win, weight: String(p.weight) }));
+const wheelRows = () => S.wheelDraft ?? S.wheel.map((p) => ({ short_label: p.short_label, full_label: p.full_label, sponsor: p.sponsor ?? '', is_win: p.is_win, weight: String(p.weight), raffle: p.raffle_id ? String(p.raffle_id) : '' }));
+/** A wheel slice can be a ticket for a channel-points raffle (+1 chance there; owner, 14 Dec 2026). */
+function ticketPick(raffle: string, i: number): string {
+  const open = S.raffles.filter((r) => r.rule === 'points' && !r.ended_at);
+  const cur = S.raffles.find((r) => String(r.id) === raffle);
+  if (!open.length && !cur) return '';
+  const opts = open.map((r) => `<option value="${r.id}"${String(r.id) === raffle ? ' selected' : ''}>${esc(r.prize)}</option>`).join('');
+  const shut = cur && (cur.entries_closed_at || cur.ended_at) ? ' <span class="pill off">tombolă închisă: nu iese</span>' : '';
+  return `<label class="opt opt-s">bilet la<select class="field" data-wheel="raffle" data-i="${i}" aria-label="Bilet la tombolă, felia ${i + 1}" style="width:auto;max-width:170px"><option value="">—</option>${opts}</select></label>${shut}`;
+}
 const editWheel = () => { if (!S.wheelDraft) S.wheelDraft = wheelRows(); return S.wheelDraft; };
 /** Sponsor names for the suggestions list: the site's partners plus any already used. */
 const sponsorNames = () => [...new Set([...(S.sponsors.length ? S.sponsors.map((x: any) => x.name) : site.partners.map((p) => p.name)), ...((S.report?.sponsors ?? []).map((x: any) => x.sponsor))]
@@ -474,7 +484,7 @@ async function load() {
     db.from('goals').select('title, threshold, unlocked_at, sponsor, done_at, clip_url, scheduled_for').order('position'),
     ]),
     Promise.all([
-      db.from('prizes').select('short_label, full_label, win_label, sponsor, is_win, weight').order('position'),
+      db.from('prizes').select('short_label, full_label, win_label, sponsor, is_win, weight, raffle_id').order('position'),
       db.rpc('mod_codes'), db.rpc('mod_overlay_key'), db.rpc('mod_sponsor_report'), anyDb.rpc('mod_raffles'),
     ]),
     anyDb.rpc('mod_health'), anyDb.rpc('mod_autopilot'), anyDb.rpc('mod_sponsors'),
@@ -1349,7 +1359,7 @@ function raffleRuleFields(prefix: string, rule: string, hours: number | null, lo
       <option value="points"${rule === 'points' ? ' selected' : ''}>Cu puncte de canal</option>
       <option value="discord"${rule === 'discord' ? ' selected' : ''}>Cine postează pe Discord</option></select></label>
     <label class="inline rf-hours"${rule === 'hours' ? '' : ' hidden'}>Ore privite<input class="field" type="number" inputmode="decimal" id="${prefix}Hours" data-raffle-rule="${prefix}" min="0.5" max="2000" step="0.5" value="${esc(hours ?? 5)}"${locked ? ' disabled' : ''}></label>
-    <label class="inline rf-cost"${rule === 'points' ? '' : ' hidden'}>Puncte<input class="field" type="number" inputmode="numeric" id="${prefix}Cost" min="1" max="1000000" step="1" value="${esc(cost ?? 1000)}"${locked || costLocked ? ' disabled' : ''}></label>
+    <label class="inline rf-cost"${rule === 'points' ? '' : ' hidden'}>Puncte<input class="field" type="number" inputmode="numeric" id="${prefix}Cost" min="1" max="1000000" step="1" value="${esc(cost ?? (prefix === 'rf' ? 1000 : ''))}" placeholder="puncte"${locked || costLocked ? ' disabled' : ''}></label>
     <span class="rf-chan"${rule === 'discord' ? '' : ' hidden'}><label class="inline">Canal Discord (ID)<input class="field" inputmode="numeric" id="${prefix}Chan" maxlength="22" placeholder="ex: 1234567890123456789" value="${esc(chan ?? '')}"${locked || chanLocked ? ' disabled' : ''}></label>${tip('Discord: Setări → Avansat → Mod dezvoltator. Apoi click dreapta pe canal → Copiază ID-ul.')}</span>`;
 }
 /** Which extra field a rule needs: hours watched, or the points cost. */
@@ -1371,9 +1381,10 @@ const REWARD_ERRORS: Record<string, string> = {
 };
 /** Points raffles: what's on Twitch right now. */
 function rewardState(r: Raffle): string {
-  const n = r.entries ?? 0;
-  const who = `<strong>${fmtInt(n)}</strong> ${n === 1 ? 'înscris' : 'înscriși'}`;
+  const n = r.entries ?? 0, t = r.tickets ?? 0;
+  const who = `<strong>${fmtInt(n)}</strong> ${n === 1 ? 'înscris' : 'înscriși'}${t ? ` · <strong>${fmtInt(t)}</strong> ${t === 1 ? 'bilet' : 'bilete'} din roată` : ''}`;
   if (r.entries_closed_at) return `<p style="margin:10px 0 0"><span class="pill off">Înscrieri închise</span> ${who}${r.on_twitch ? ' · recompensa se scoate de pe Twitch…' : ' · recompensa nu mai e pe Twitch'}</p>`;
+  if (r.points_cost == null) return `<p style="margin:10px 0 0"><span class="pill warn">Fără cost</span> Scrie punctele și salvează: apoi intră pe Twitch. ${who}</p>`;
   if (r.on_twitch) return `<p style="margin:10px 0 0"><span class="pill ok">Pe Twitch</span> recompensa costă ${fmtInt(r.points_cost ?? 0)} puncte · ${who}</p>`;
   if (r.reward_error) return `<p class="callout bad" style="margin:10px 0 0">${esc(REWARD_ERRORS[r.reward_error] ?? `Twitch a refuzat (${r.reward_error}).`)}</p>`;
   return `<p style="margin:10px 0 0"><span class="pill warn">Se pune pe Twitch…</span> ${who}</p>`;
@@ -1489,7 +1500,7 @@ function tombolaHtml(): string {
         ${drawn && r.rule === 'discord' ? '' : `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>${drawn ? 'Trage încă un câștigător' : 'Trage la sorți'}</button>`}
         ${!r.entries_closed_at ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="0">Închide înscrierile</button>` : ''}
         ${r.entries_closed_at && !drawn ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="1">Redeschide înscrierile</button>` : ''}
-        ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
+        ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch && r.points_cost != null ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
         ${last ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
         ${r.on_stream ? `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="0">Scoate de pe stream</button>` : ''}
         <button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>
@@ -1959,6 +1970,7 @@ function render() {
         <input class="field" data-wheel="sponsor" data-i="${i}" value="${esc(p.sponsor)}" maxlength="60" placeholder="de la" autocomplete="off" aria-label="Sponsorul, felia ${i + 1}" style="flex:0 1 170px;min-width:0">
         <label class="opt opt-s"><input type="checkbox" data-wheel="is_win" data-i="${i}" ${p.is_win ? 'checked' : ''}> câștig</label>
         <label class="opt opt-s">șansa<input class="field" type="number" min="0" max="9999" data-wheel="weight" data-i="${i}" value="${esc(p.weight)}" style="width:80px"></label>
+        ${ticketPick(p.raffle, i)}
         <span class="wh-move">
           <button class="btn-ghost btn-s" data-act="wheelMove" data-i="${i}" data-d="-1"${i === 0 ? ' disabled' : ''} aria-label="Mută felia ${i + 1} mai sus">↑</button>
           <button class="btn-ghost btn-s" data-act="wheelMove" data-i="${i}" data-d="1"${i === W.length - 1 ? ' disabled' : ''} aria-label="Mută felia ${i + 1} mai jos">↓</button>
@@ -2177,7 +2189,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   bingoClose: () => ask('Închizi alegerile?') && call('mod_bingo_close', {}, 'Închis. Poți bifa.'),
   bingoSettings: () => call('mod_bingo_settings', { p_opens_at: fromLocal(val('bingoOpenAt')), p_closes_at: fromLocal(val('bingoClose')), p_prize: val('bingoPrize'), p_prize_sponsor: val('bingoPrizeSponsor') }, 'Salvat.'),
   wheelSave: async () => {
-    const list = wheelRows().map((p) => ({ short_label: p.short_label.trim(), full_label: p.full_label.trim(), sponsor: p.sponsor.trim(), is_win: p.is_win, weight: Number(p.weight) || 0 }));
+    const list = wheelRows().map((p) => ({ short_label: p.short_label.trim(), full_label: p.full_label.trim(), sponsor: p.sponsor.trim(), is_win: p.is_win, weight: Number(p.weight) || 0, raffle_id: p.raffle ? Number(p.raffle) : null }));
     await call('mod_set_prizes', { p_prizes: list }, 'Salvat.');
     S.wheelDraft = null;
   },
@@ -2185,7 +2197,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   wheelAdd: () => {
     const W = editWheel();
     if (W.length >= 16) return;
-    W.push({ short_label: '', full_label: '', sponsor: '', is_win: true, weight: '1' });
+    W.push({ short_label: '', full_label: '', sponsor: '', is_win: true, weight: '1', raffle: '' });
     releaseField(); resetTyped = true; render();
     (document.querySelector(`[data-wheel="short_label"][data-i="${W.length - 1}"]`) as HTMLInputElement | null)?.focus();
   },

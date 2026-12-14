@@ -40,7 +40,7 @@ interface DemoChallenge {
 interface DemoRound { id: number; number: number; opensAt: number; closesAt: number; winnerId: number | null; items: { challengeId: number; votes: number }[] }
 /** A spin keeps its prize (migration 20261230100000): slices can be removed or moved later. */
 interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean; label?: string; sponsor?: string | null; isWin?: boolean }
-type DemoPrize = { short: string; full: string; win: string; sponsor: string | null; isWin: boolean; weight: number };
+type DemoPrize = { short: string; full: string; win: string; sponsor: string | null; isWin: boolean; weight: number; raffle?: number | null };
 const spinPrize = (p: DemoPrize | undefined) => ({ label: p?.win ?? '', sponsor: p?.sponsor ?? null, isWin: !!p?.isWin });
 /** What a spin won: its own copy, or (sample spins) the slice at its position. */
 const won = (s: { prizes: DemoPrize[] }, x: DemoSpin) => x.label !== undefined
@@ -50,6 +50,8 @@ interface DemoRaffle {
   id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null; by: string; at: number;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
   pointsCost?: number | null; entries?: string[]; entriesClosed?: number | null;
+  /** Wheel tickets (migration 20270101100000): one name per ticket, +1 chance each. */
+  tickets?: string[];
   /** The three ticks (migration 20261219100000). */
   includeMods?: boolean; allowPast?: boolean; allowRepeat?: boolean;
   draws: { id: number; name: string; at: number; by: string; given: number | null; total: number; entrants?: string[]; shownAt?: number }[];
@@ -111,7 +113,7 @@ export interface DemoState {
   /** Daily wheel: minutes watched on `day` (local date), and the day of the last spin. */
   viewer: { state: Viewer; name: string; day: string; watched: number; spunDay: string | null; bonus: number };
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
-  prizes: { short: string; full: string; win: string; sponsor: string | null; isWin: boolean; weight: number }[];
+  prizes: DemoPrize[];
   /** Secret codes shown on stream (newest first) and the viewer's claims. */
   codes: { code: string; sponsor: string | null; shownAt: number; expiresAt: number; claims: number; mine: boolean }[];
   promo: { clicks: number; copies: number; doubleHours: number; donatedInHours: number };
@@ -649,8 +651,9 @@ export class DemoBackend {
     return people.filter((n) => rule.rule === 'all' || (rule.rule === 'subs' && isSub(n)) || (rule.rule === 'hours' && hours(n) >= (rule.minHours ?? 1)));
   }
   /** One name per chance: the list plus the manual entries (a name already on the list keeps its spelling). */
-  private raffleChances(s: DemoState, r: { rule: string; minHours: number | null; includeMods?: boolean; entries?: string[]; manual?: DemoRaffle['manual'] }): string[] {
-    const base = this.rafflePool(s, r);
+  private raffleChances(s: DemoState, r: { rule: string; minHours: number | null; includeMods?: boolean; entries?: string[]; manual?: DemoRaffle['manual']; tickets?: string[] }): string[] {
+    const modSet0 = new Set(s.mods.map((m) => m.toLowerCase()));
+    const base = [...this.rafflePool(s, r), ...(r.tickets ?? []).filter((n) => r.includeMods || !modSet0.has(n.toLowerCase()))];
     const modSet = new Set(s.mods.map((m) => m.toLowerCase()));
     const spell = new Map(base.map((n) => [n.toLowerCase(), n]));
     const extra = (r.manual ?? []).filter((m) => m.name.toLowerCase() !== 'icemanlucky' && (r.includeMods || !modSet.has(m.name.toLowerCase())))
@@ -676,7 +679,7 @@ export class DemoBackend {
       posts: r.rule === 'discord' ? [...(r.posts ?? [])].sort((a, b) => Number(a.status !== 'pending') - Number(b.status !== 'pending') || b.at - a.at)
         .map((p) => ({ id: p.id, name: p.name, login: p.name, body: p.body, image: null, at: iso(p.at), status: p.status, by: p.by })) : null,
       posts_pending: (r.posts ?? []).filter((p) => p.status === 'pending').length,
-      points_cost: r.pointsCost ?? null, entries_closed_at: iso(r.entriesClosed ?? null), on_twitch: r.rule === 'points' && !r.entriesClosed, reward_error: null, entries: (r.entries ?? []).length,
+      points_cost: r.pointsCost ?? null, entries_closed_at: iso(r.entriesClosed ?? null), on_twitch: r.rule === 'points' && r.pointsCost != null && !r.entriesClosed, reward_error: null, entries: (r.entries ?? []).length, tickets: (r.tickets ?? []).length,
       on_stream: !!r.onStream, ended_at: iso(r.ended ?? null),
       pool: new Set(this.raffleCanWin(s, r).map((n) => n.toLowerCase())).size, chances: this.raffleCanWin(s, r).length,
       manual: [...(r.manual ?? [])].sort((x, y) => x.id - y.id).map((m) => ({ id: m.id, name: m.name, n: m.n, source: m.source, by: m.by, at: iso(m.at) })),
@@ -687,8 +690,9 @@ export class DemoBackend {
     return this.mutate((s) => {
       if (!prize.trim() || prize.trim().length > 120) fail('bad_raffle_prize');
       const r = raffleRule(ruleIn, hoursIn);
-      const cost = r.rule === 'points' ? Number(costIn) : null;
-      if (r.rule === 'points' && !(cost! >= 1 && cost! <= 1_000_000)) fail('bad_raffle_points');
+      // No cost yet: the raffle waits on /mod (migration 20270101100000).
+      const cost = r.rule === 'points' && costIn != null && costIn !== '' ? Number(costIn) : null;
+      if (cost !== null && !(cost >= 1 && cost <= 1_000_000)) fail('bad_raffle_points');
       const chan = r.rule === 'discord' ? String(chanIn ?? '').trim() : null;
       if (r.rule === 'discord' && !/^[0-9]{15,22}$/.test(chan!)) fail('bad_discord_channel');
       const list = (s.raffles ??= []);
@@ -697,7 +701,7 @@ export class DemoBackend {
         const nid = Math.max(0, ...list.map((x) => x.id)) + 1;
         // Demo: a points raffle starts with sample viewers who already redeemed.
         // Demo: a points raffle starts with a few sample viewers who already redeemed; more come in live (raffleDemoTick).
-        const entries = r.rule === 'points' ? s.bingo.others.map((o) => o.user).filter((_, i) => i % 9 === 0).slice(0, 12) : [];
+        const entries = r.rule === 'points' && cost !== null ? s.bingo.others.map((o) => o.user).filter((_, i) => i % 9 === 0).slice(0, 12) : [];
         const t0 = Date.now() - entries.length * 4000;
         // Demo: a Discord raffle starts with sample posts, a few already approved.
         const bodies = ['Setup-ul meu de gaming', 'Bradul de anul ăsta', 'Pisica mea la stream', 'Fanart', 'Camera mea'];
@@ -714,7 +718,8 @@ export class DemoBackend {
       if (cur.ended) fail('raffle_ended');
       if ((cur.rule !== r.rule || cur.minHours !== r.minHours || (cur.pointsCost ?? null) !== cost) && cur.draws.length) fail('raffle_drawn');
       if (cur.rule === 'points' && r.rule === 'points' && cur.pointsCost !== cost && (cur.entries ?? []).length) fail('raffle_cost_locked');
-      if (cur.rule === 'points' && r.rule !== 'points' && (cur.entries ?? []).length) fail('raffle_has_entries');
+      if (cur.rule === 'points' && r.rule !== 'points' && ((cur.entries ?? []).length || (cur.tickets ?? []).length)) fail('raffle_has_entries');
+      if (cur.rule === 'points' && r.rule !== 'points') s.prizes.forEach((p) => { if (p.raffle === cur.id) { p.raffle = null; p.weight = 0; } });
       if (cur.rule === 'discord' && (cur.posts ?? []).length && (r.rule !== 'discord' || chan !== cur.channel)) fail(r.rule !== 'discord' ? 'raffle_has_entries' : 'discord_channel_locked');
       Object.assign(cur, { prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, channel: chan, ...ticks });
       return id;
@@ -757,7 +762,7 @@ export class DemoBackend {
   /** Demo only: while a points raffle on stream is open, another sample viewer redeems every ~3 s. */
   raffleDemoTick() {
     const s = this.load();
-    const r = (s.raffles ?? []).find((x) => !x.ended && x.rule === 'points' && !x.entriesClosed);
+    const r = (s.raffles ?? []).find((x) => !x.ended && x.rule === 'points' && x.pointsCost != null && !x.entriesClosed);
     if (!r) return;
     const last = Math.max(0, ...Object.values(r.entryAt ?? {}));
     if (Date.now() - last < 2600 + Math.random() * 1800) return;
@@ -819,12 +824,14 @@ export class DemoBackend {
       return c!.sponsor;
     });
   }
-  setPrizes(list: { short_label: string; full_label: string; win_label?: string; sponsor?: string; is_win?: boolean; weight?: number | string }[]) {
+  setPrizes(list: { short_label: string; full_label: string; win_label?: string; sponsor?: string; is_win?: boolean; weight?: number | string; raffle_id?: number | null }[]) {
     this.mutate((s) => {
       if (!Array.isArray(list) || list.length < 2 || list.length > 16) fail('need_2_16');
       if (list.some((p) => !String(p.short_label ?? '').trim() || String(p.short_label).length > 16 || !String(p.full_label ?? '').trim())) fail('bad_prizes');
       if (!list.some((p) => (Number(p.weight ?? 1) || 0) > 0)) fail('no_prizes');
+      if (list.some((p) => p.raffle_id != null && !(s.raffles ?? []).some((r) => r.id === Number(p.raffle_id) && r.rule === 'points' && !r.ended))) fail('bad_ticket_raffle');
       s.prizes = list.map((p) => ({
+        raffle: p.raffle_id != null ? Number(p.raffle_id) : null,
         short: String(p.short_label).trim(), full: String(p.full_label).trim(),
         win: String(p.win_label ?? '').trim() || String(p.full_label).trim(),
         sponsor: String(p.sponsor ?? '').trim() || null, isWin: p.is_win !== false, weight: Math.max(0, Number(p.weight ?? 1) || 0),
@@ -977,12 +984,17 @@ export class DemoBackend {
         if (watched < WHEEL_MINUTES) fail('not_enough_watch');
         fail('already_spun');
       }
-      // Weighted, like the database.
-      const total = s.prizes.reduce((a, p) => a + p.weight, 0) || 1;
+      // Weighted, like the database; a ticket slice of a closed raffle doesn't come up.
+      const open = (p: DemoPrize) => p.raffle == null || (s.raffles ?? []).some((r) => r.id === p.raffle && !r.entriesClosed && !r.ended);
+      const w = s.prizes.map((p) => (open(p) ? p.weight : 0));
+      const total = w.reduce((a, x) => a + x, 0) || 1;
       let pick = Math.random() * total, prize = 0;
-      for (let i = 0; i < s.prizes.length; i++) { if (pick < s.prizes[i].weight) { prize = i; break; } pick -= s.prizes[i].weight; }
+      for (let i = 0; i < s.prizes.length; i++) { if (pick < w[i]) { prize = i; break; } pick -= w[i]; }
       if (dailyOk) s.viewer.spunDay = today(); else s.viewer.bonus -= 1;
-      s.spins.push({ id: ++s.seq, user: s.viewer.name, prize, at: Date.now(), fulfilled: false, ...spinPrize(s.prizes[prize]) });
+      const won = s.prizes[prize];
+      s.spins.push({ id: ++s.seq, user: s.viewer.name, prize, at: Date.now(), fulfilled: false, ...spinPrize(won), ...(won.raffle != null ? { isWin: false } : {}) });
+      const tr = won.raffle != null ? (s.raffles ?? []).find((r) => r.id === won.raffle) : undefined;
+      if (tr) (tr.tickets ??= []).push(s.viewer.name);
       return { prize, spinsLeft: s.viewer.bonus };
     });
   }
@@ -1321,7 +1333,7 @@ export class DemoBackend {
       scheduled: s.challenges.filter((c) => c.status === 'scheduled').map(toCh),
       suggestions: s.suggestions.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, body: x.body, created_at: iso(x.at)!, viewers: { login: x.user, display_name: x.user } })),
       prizes: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: won(s, x).win, is_win: true } })),
-      wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight })),
+      wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight, raffle_id: p.raffle ?? null })),
       codes: s.codes.map((c) => ({ code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims })),
       overlayKey: 'demo',
       report: this.sponsorReport(),
@@ -1408,6 +1420,7 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (r?.draws.length) fail('raffle_drawn');
         s.raffles = (s.raffles ?? []).filter((x) => x.id !== Number(a.p_id));
+        s.prizes.forEach((p) => { if (p.raffle === Number(a.p_id)) { p.raffle = null; p.weight = 0; } });
       });
       case 'mod_raffle_manual_add': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
