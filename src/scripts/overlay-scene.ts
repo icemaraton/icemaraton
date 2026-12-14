@@ -88,6 +88,7 @@ function draw() {
   if (brb) return drawBrb(v);
   drawTimer(v, view);
   drawSponsorPiece();
+  drawTop();
   // Next milestone
   setText($('[data-mtag]'), v.allGoalsDone ? 'TOATE MILESTONE-URILE' : 'URMĂTORUL MILESTONE');
   setText($('[data-mleft]'), v.nextLeft.toUpperCase());
@@ -575,6 +576,34 @@ if (sponEl) window.setInterval(() => {
     sponEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SPON_FADE, easing: 'ease-in-out' }).onfinish = () => { sponBusy = false; };
   };
 }, SPON_MS);
+
+// ---- «Top 1» piece (?part=top): first place per category (owner, 14 Dec 2026) -------------------
+// Donors (€), gifted subs, bits (the running totals) and Top viewers (hours in chat). A new #1 fades in.
+const topEl = show.has('top') ? $('.ov-top') : null;
+function drawTop() {
+  if (!topEl) return;
+  const b = data.boards;
+  const first = (rows: [string, string][] | undefined, unit: string) => (rows?.[0] ? { name: rows[0][0], val: `${rows[0][1]}${unit ? ' ' + unit : ''}` } : null);
+  const viewer = data.loyal[0];
+  const cells: Record<string, { name: string; val: string } | null> = {
+    don: first(b?.donations, '€'),
+    gifts: first(b?.gifts, 'subs'),
+    bits: first(b?.bits, 'biți'),
+    viewers: viewer ? { name: viewer.name, val: `${count(viewer.hours, 'oră', 'ore')} în chat` } : null,
+  };
+  for (const [k, c] of Object.entries(cells)) {
+    const n = topEl.querySelector<HTMLElement>(`[data-top="${k}"]`)!;
+    const name = c?.name ?? 'Liber';
+    if (n.textContent !== name) {
+      // Fade only when one #1 replaces another, not on the first fill.
+      const changed = n.textContent !== '' && !n.classList.contains('empty');
+      n.textContent = name;
+      n.classList.toggle('empty', !c);
+      if (changed && !calm) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, easing: 'ease-in-out' });
+    }
+    setText(topEl.querySelector<HTMLElement>(`[data-topv="${k}"]`), c?.val ?? '');
+  }
+}
 
 // ---- Quiet partner line every few minutes -------------------------------------------
 // The sponsors marked «pe overlay» on /mod take turns, each with its own line.

@@ -161,5 +161,6 @@ export const overlayPieces: { id: string; label: string; what: string; w: number
   { id: 'code', label: 'Codul secret', what: 'Când arătați un cod. Link privat.', w: 460, h: 170, key: true },
   { id: 'promo', label: 'Linia sponsorului', what: 'Un sponsor, la 10 minute.', w: 520, h: 60 },
   { id: 'sponsors', label: 'Sponsorii', what: 'Câte un sponsor, la 12 secunde.', w: 540, h: 200 },
+  { id: 'top', label: 'Top 1', what: 'Locul 1: donații, subs dăruite, biți, ore în chat.', w: 880, h: 120 },
   { id: 'draw', label: 'Tragerea la sorți', what: 'Tombola și bingo. Are sunet.', w: 960, h: 540 },
 ];
