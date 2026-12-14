@@ -1058,7 +1058,7 @@ function testStripHtml(): string {
       <div class="ts-row"><span>Twitch</span>${testBtn('sub', 'Sub', {}, 'Sub de test.')}${testBtn('sub', 'Sub Tier 3', { tier: '3000' }, 'Sub Tier 3 de test.')}${testBtn('gift', '10 subs cadou', { n: 10 }, '10 subs cadou de test.')}${testBtn('bits', '400 biți', { n: 400 }, '400 de biți de test.')}</div>
       <div class="ts-row"><span>Donații</span>${testBtn('donation', '5 €', { n: 5 }, 'Donație de test, 5 €.')}${testBtn('donation', '50 €', { n: 50 }, 'Donație de test, 50 €.')}${testBtn('donation', '250 €', { n: 250 }, 'Donație de test, 250 €.')}</div>
       <div class="ts-row"><span>Spectatori</span>${crowdBtn('crowd', '+25 de test', 25, '+25 spectatori.')}${crowdBtn('crowd', '+100 de test', 100, '+100 spectatori.')}${tip('Max. 500. 7 din 10 abonați.')}</div>
-      <div class="ts-row"><span>Eu pe site</span>${testBtn('me_sub', sub ? 'Eu: neabonat' : 'Eu: abonat', { on: !sub }, sub ? 'Pe site apari neabonat.' : 'Pe site apari abonat.')}${testBtn('me_watch', 'Eu: +2 h privit', { minutes: 120 }, 'Ai 2 ore privite azi: roata e deblocată.')}</div>
+      <div class="ts-row"><span>Eu pe site</span>${testBtn('me_sub', sub ? 'Eu: neabonat' : 'Eu: abonat', { on: !sub }, sub ? 'Pe site apari neabonat.' : 'Pe site apari abonat.')}${testBtn('me_watch', 'Eu: +2 h privit', { minutes: 120 }, 'Ai 2 ore privite acum: ai o rotire.')}</div>
     </div>` : '';
   return `<section class="test-strip${simOpen ? ' open' : ''}" aria-label="Mod test">
     <div class="ts-line"><span class="ts-tag">TEST</span><span class="ts-what">Mod test · până la ${hmRo(T.until)}</span>${tip(`Pornit de ${T.by ?? 'un moderator'}. Consola merge ca pe bune. Fără chat, clipuri și Discord real.`)}
@@ -1532,7 +1532,7 @@ function undeHtml(): string {
   return `<section class="card wide" id="unde">
     <h2>Unde se câștigă ${tip('Câștigătorii ajung în De dat.')}</h2>
     <div class="panels">
-      ${panel('Roata', 'roata-premii', 'Abonați, 2 ore privite pe zi.', wheel)}
+      ${panel('Roata', 'roata-premii', 'Toți cei conectați: 2 ore privite la fiecare 6 ore.', wheel)}
       ${panel('Bingo', 'bingo', 'Linia completă.', bingo)}
       ${panel('Tombole', 'tombola', 'După regula fiecăreia.', raffles)}
       ${panel('Coduri secrete', 'rapid', 'O rotire în plus.', `<p style="margin:0" class="muted">${S.codes.length ? `${S.codes.length} ${S.codes.length === 1 ? 'cod arătat' : 'coduri arătate'} până acum.` : 'Niciun cod arătat încă.'}</p>`)}
@@ -1962,7 +1962,7 @@ function render() {
     'roata-premii': () => `
     <section class="card wide" id="roata-premii">
       <h2>Premiile roții ${tip('Între 2 și 16 felii, în ordinea de pe roată. Pe roată max. 16 caractere. Șansa 0 = nu iese.')}</h2>
-      ${simBox(testBtn('me_sub', S.me?.is_subscriber ? 'Eu: neabonat' : 'Eu: abonat', { on: !S.me?.is_subscriber }, S.me?.is_subscriber ? 'Pe site apari neabonat.' : 'Pe site apari abonat.') + testBtn('me_watch', 'Eu: +2 h privit', { minutes: 120 }, 'Ai 2 ore privite azi: roata e deblocată.'), '')}
+      ${simBox(testBtn('me_watch', 'Eu: +2 h privit', { minutes: 120 }, 'Ai 2 ore privite acum: ai o rotire.'), '')}
       <ul class="list">${(() => { const W = wheelRows(); return W.map((p, i) => `<li>
         <span class="d-no">${i + 1}</span>
         <input class="field" data-wheel="short_label" data-i="${i}" value="${esc(p.short_label)}" maxlength="16" placeholder="pe roată" aria-label="Pe roată, felia ${i + 1}" style="flex:0 1 130px;min-width:0">

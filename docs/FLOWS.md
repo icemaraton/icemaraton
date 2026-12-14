@@ -150,7 +150,7 @@ Format: **entry** · steps · files · calls · ✓ success · ✗ expected erro
 
 ### 7.2 Viewer, not subscribed
 
-**N1 · Locked games**: vote buttons say «Doar abonați»; wheel says «Roata e doar pentru abonați…»; suggest form locked.
+**N1 · Locked games**: vote buttons say «Doar abonați»; suggest form locked. The wheel is open to every logged-in viewer (since 14 Dec 2026).
 **N2 · «M-am abonat, verifică iar»** → `check-sub` (Edge Function, JWT) → Helix `/subscriptions` → `set_viewer_sub` → `my_state`. ✓ becomes «ABONAT». ✗ `twitch_unavailable` (503, broadcaster not connected or Twitch down) is swallowed: nothing changes and no message (B-15).
 
 ### 7.3 Subscriber
@@ -159,7 +159,7 @@ Format: **entry** · steps · files · calls · ✓ success · ✗ expected erro
 
 **S2 · Suggest a challenge** · textarea (max 140) → «Trimite» → `suggest(body)`. ✓ «sent» state with «Propune alta». ✗ `too_many` (3 per 10 min), `not_subscribed`, body under 3 chars (check constraint, generic message).
 
-**S3 · Daily wheel** · needs `is_subscriber`, 120 min in chat today (Romanian day, `watch_daily`, credited 5 min per 5-min cron while live and online), not spun today, timer live; or a bonus spin. «Învârte roata» → `spin()` (advisory lock per viewer, server picks a weighted prize) → the wheel animates 4.7 s to the server's slice (0.3 s with reduced motion) → result card → `my_state` + `poll()` (win appears in «Ultimele premii»). ✗ `wheel_closed`, `not_subscriber`, `not_enough_watch`, `already_spun`, `no_prizes`.
+**S3 · Wheel** · any logged-in viewer; 120 min in chat within one 6-hour period (00/06/12/18 Romania time, `watch_periods`, credited 5 min per 5-min cron while live and online) earns a spin that is kept until used, timer live; or a bonus spin. «Învârte roata» → `spin()` (advisory lock per viewer, server picks a weighted prize) → the wheel animates 4.7 s to the server's slice (0.3 s with reduced motion) → result card → `my_state` + `poll()` (win appears in «Ultimele premii»). ✗ `wheel_closed`, `not_enough_watch`, `already_spun`, `no_prizes`.
 
 ### 7.4 Moderator (`/mod`)
 

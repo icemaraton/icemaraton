@@ -20,8 +20,8 @@ export interface Me {
   isSub: boolean;
   /** Daily wheel: 1 when a spin is available, minutes watched today, already spun today. */
   spins: number;
-  watchedToday: number;
-  spunToday: boolean;
+  watchedNow: number;
+  spunNow: boolean;
   myVote: string | null;
   /** This viewer's saved bingo pick (5 event ids), or null. */
   bingoSaved: number[] | null;
@@ -358,8 +358,8 @@ export class Live {
       name: m.name || m.login || 'viewer',
       isSub: !!m.isSub,
       spins: m.spins ?? 0,
-      watchedToday: m.minutesToday ?? 0,
-      spunToday: !!m.spunToday,
+      watchedNow: m.minutesNow ?? 0,
+      spunNow: !!m.spunNow,
       myVote: m.myVote != null ? String(m.myVote) : null,
       bingoSaved: Array.isArray(m.bingo) ? m.bingo.map(Number) : null,
       bingoWon: !!m.bingoWon,

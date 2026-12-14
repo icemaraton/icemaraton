@@ -6,6 +6,7 @@ import { ADVENT_DAYS, adventDates, adventTree, badgeDefs, boardTabs as boardTabD
 import { site } from '../data/site';
 import type { BoardTab, Loyalty, Mine, SiteData } from '../data/types';
 import { bingoLineDefs, bingoSide } from './bingo';
+import { WHEEL_NEED, wheelPeriod } from './wheel';
 import { ago, cleanTitle, count, dateRo, dayRo, duration, fmtInt, pad, timeRo } from './format';
 
 /** Badges from chat presence (private.loyalty in the database). */
@@ -24,10 +25,10 @@ export interface State {
   now: number;
   viewer: Viewer;
   viewerName: string;
-  /** Wheel: spins available now (0 or 1), minutes watched today, already spun today. */
+  /** Wheel: spins available now, minutes in chat in this 6-hour period, this period's spin already used. */
   spins: number;
-  watchedToday: number;
-  spunToday: boolean;
+  watchedNow: number;
+  spunNow: boolean;
   /** Bonus spins from secret codes (already counted in `spins`), and the code being typed. */
   bonusSpins: number;
   codeInput: string;
@@ -79,8 +80,8 @@ export function initialState(): State {
     mine: null,
     loyalty: null,
     spins: 0,
-    watchedToday: 0,
-    spunToday: false,
+    watchedNow: 0,
+    spunNow: false,
     bonusSpins: 0,
     codeInput: '',
     menu: false,
@@ -253,19 +254,19 @@ export function derive(s: State, d: SiteData) {
   const res = s.result;
   const hasResult = res !== null && !spinning && !isOut;
   const isLose = res === d.losePrize;
-  // Daily wheel: subscribers, 2 hours watched today (Romania time), 1 spin per day.
-  const NEED = 120;
-  const watched = Math.min(NEED, Math.max(0, s.watchedToday));
+  // Wheel: everyone logged in, 2 hours in chat within a 6-hour period (Romania time) = 1 spin, kept until used.
+  const NEED = WHEEL_NEED;
+  const period = wheelPeriod(s.now);
+  const watched = Math.min(NEED, Math.max(0, s.watchedNow));
   const flakes = [0, 1, 2, 3].map((i) => ({ color: watched >= (i + 1) * 30 ? 'var(--ice)' : '#2A3445' }));
   const spins = s.spins;
-  const flakesLabel = `${watched} din ${NEED} de minute privite azi`;
+  const flakesLabel = `${watched} din ${NEED} de minute privite până la ${period.ends}`;
   const wheelLive = live;
-  const flakesNote = !isSub
-    ? 'Roata e doar pentru abonați.'
-    : s.spunToday ? 'Ai învârtit azi. Revino mâine.'
-    : !wheelLive ? 'Roata se deschide odată cu maratonul.'
-    : watched >= NEED ? 'Rotirea ta te așteaptă.'
-    : `Încă ${count(NEED - watched, 'minut', 'minute')} până la rotire.`;
+  const flakesNote = !wheelLive ? 'Roata se deschide odată cu maratonul.'
+    : spins > 0 ? 'Rotirea ta te așteaptă.'
+    : s.spunNow ? `Următoarea rotire: 2 ore în chat de la ${period.ends}.`
+    : NEED - watched > period.minutesLeft ? `Nu mai ajunge timpul. De la ${period.ends} începi din nou.`
+    : `Încă ${count(NEED - watched, 'minut', 'minute')} până la ${period.ends}.`;
   const segDeg = 360 / Math.max(1, d.prizes.length);
   const prizes = d.prizes.map((p, i) => ({ short: p[0], color: p[2], rot: 'rotate(' + (i * segDeg + segDeg / 2 - 90) + 'deg)' }));
 
@@ -520,6 +521,13 @@ export function derive(s: State, d: SiteData) {
   const voteText = !round ? '' : roundOpen
     ? (myVote ? `Runda ${round.number} · ai votat · se închide în ${roundLeft}` : `Runda ${round.number} · se închide în ${roundLeft}`)
     : `Runda ${round.number} s-a închis · urmează una nouă`;
+  const wheelTile: NextTile = {
+    key: 'wheel', href: '#roata', title: 'Roata lui Lucky',
+    text: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? 'Ai 1 rotire'
+      : s.spunNow ? `Ai învârtit · următoarea de la ${period.ends}`
+      : NEED - watched > period.minutesLeft ? `2 ore în chat de la ${period.ends} = o rotire`
+      : `Mai ai ${count(NEED - watched, 'minut', 'minute')} de privit până la ${period.ends}`,
+  };
   const nextTiles: NextTile[] = !live || loading ? [] : isOut
     ? [
         { key: 'login', action: 'login', title: 'Conectează-te cu Twitch', text: 'Pentru bingo, vot, roată și contribuția ta' },
@@ -529,14 +537,11 @@ export function derive(s: State, d: SiteData) {
     : isNonsub
     ? [
         bingoTile,
-        { key: 'code', href: '#secret-code', title: 'Cod secret', text: 'Îți dă o rotire bonus, chiar fără sub' },
+        wheelTile,
         { key: 'vote', href: '#vote', title: 'Votul abonaților', text: round && roundOpen ? `Cu un sub votezi și tu · runda ${round.number}` : 'Cu un sub votezi și tu' },
       ]
     : [
-        { key: 'wheel', href: '#roata', title: 'Roata lui Lucky',
-          text: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? 'Ai 1 rotire'
-            : s.spunToday ? 'Ai învârtit azi · revino mâine'
-            : `Mai ai ${count(NEED - watched, 'minut', 'minute')} de privit până la rotire` },
+        wheelTile,
         ...(round ? [{ key: 'vote', href: '#vote', title: 'Votul abonaților', text: voteText }] : []),
         bingoTile,
       ];
@@ -588,17 +593,17 @@ export function derive(s: State, d: SiteData) {
     prizes, wheelTransform: `rotate(${s.wheelDeg}deg)`, spinning, flakes,
     flakesLabel,
     flakesNote,
-    spinsText: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? (s.bonusSpins > 0 ? 'Ai 1 rotire bonus' : 'Ai 1 rotire azi')
-      : !isSub ? 'Doar pentru abonați' : s.spunToday ? 'Ai învârtit azi' : `Azi: ${watched} / ${NEED} min`,
+    spinsText: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? (s.bonusSpins > 0 ? 'Ai 1 rotire bonus' : 'Ai 1 rotire')
+      : s.spunNow ? 'Ai învârtit' : `Acum: ${watched} / ${NEED} min`,
     spinLabel: isOut ? 'Conectează-te ca să învârți' : spinning ? 'Se învârte…' : spins > 0 ? 'Învârte roata'
-      : !isSub ? 'Doar pentru abonați' : s.spunToday ? 'Revino mâine' : 'Mai stai puțin!',
+      : s.spunNow ? `Revino la ${period.ends}` : 'Mai stai puțin!',
     bonusText: s.bonusSpins > 0 ? `Ai ${s.bonusSpins === 1 ? '1 rotire bonus' : s.bonusSpins + ' rotiri bonus'} din coduri secrete.` : '',
     hasBonus: s.bonusSpins > 0,
     codeLen: s.codeInput.replace(/[^A-Za-z0-9]/g, '').length,
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
     resultTitle: hasResult && res !== null ? (isLose ? 'Data viitoare!' : 'Ai câștigat: ' + (d.prizes[res]?.[1] ?? '')) : '',
-    resultNote: isLose ? 'Revino mâine.' : 'Primești premiul pe stream.',
+    resultNote: isLose ? 'O rotire nouă la fiecare 6 ore.' : 'Primești premiul pe stream.',
     recentWins: d.recentWins,
 
     // The open mobile menu sits under the toast, so the toast waits.

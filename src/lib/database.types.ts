@@ -1092,11 +1092,11 @@ export type Database = {
         Args: never
         Returns: {
           bonus_spins: number
-          is_subscriber: boolean
           minutes_needed: number
-          minutes_today: number
+          minutes_now: number
+          saved_spins: number
           spins_available: number
-          spun_today: boolean
+          spun_now: boolean
         }[]
       }
     }

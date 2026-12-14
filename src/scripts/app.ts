@@ -197,9 +197,8 @@ const errors: Record<string, string> = {
   not_in_round: 'Provocarea nu mai e în runda asta.',
   no_spins: 'Nu ai rotire acum. Mai stai puțin!',
   wheel_closed: 'Roata se deschide odată cu maratonul.',
-  not_subscriber: 'Roata e doar pentru abonați.',
-  not_enough_watch: 'Ai nevoie de 2 ore privite azi.',
-  already_spun: 'Ai învârtit deja azi. Revino mâine!',
+  not_enough_watch: 'Ai nevoie de 2 ore în chat în aceste 6 ore.',
+  already_spun: 'Ai învârtit deja în aceste 6 ore.',
   bingo_closed: 'Alegerile pentru bingo s-au închis.',
   bingo_not_open: 'Bingo nu s-a deschis încă.',
   bad_code: 'Cod greșit sau expirat.',
@@ -378,7 +377,7 @@ function checkLegends(d: SiteData) {
 
 function applyMe(me: Me | null) {
   if (!me) {
-    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedToday: 0, spunToday: false, bonusSpins: 0, myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
+    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
   }
   set({
@@ -386,8 +385,8 @@ function applyMe(me: Me | null) {
     viewer: me.isSub ? 'sub' : 'nonsub', viewerName: me.name, myVote: me.myVote, isPublic: me.isPublic, bingoWon: me.bingoWon,
     mine: me.mine, loyalty: me.loyalty,
     // Don't let a refresh jump the counter while the wheel is still turning.
-    ...(state.spinning ? {} : { spins: me.spins, spunToday: me.spunToday }),
-    watchedToday: me.watchedToday, bonusSpins: me.bonusSpins,
+    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins,
   });
   thankFor(me.lastEvent);
   raffleNotice(me.raffleWon);
@@ -432,8 +431,8 @@ function demoSync(first = false) {
     ...(state.bingoSaved?.join() === me.bingoSaved?.join() ? {} : withSaved(me.bingoSaved)),
     viewer: me.state, viewerName: me.name, myVote: me.myVote, bingoWon: me.bingoWon,
     mine: me.state === 'out' ? null : me.mine, loyalty: me.state === 'out' ? null : me.loyalty,
-    watchedToday: me.watchedToday, bonusSpins: me.bonusSpins,
-    ...(state.spinning ? {} : { spins: me.spins, spunToday: me.spunToday }),
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins,
+    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
   };
   raffleNotice(me.raffleWon);
   const unlocked = data.status === 'live' && (first ? reachedGoals(data) > 0 : reachedGoals(data) > before);
@@ -544,7 +543,7 @@ function spinTo(idx: number, spinsLeft: number) {
   const cur = state.wheelDeg;
   const target = (((360 - (idx * seg + jitter)) % 360) + 360) % 360;
   const delta = (((target - (cur % 360)) % 360) + 360) % 360;
-  set({ wheelDeg: cur + 5 * 360 + delta, spinning: true, spins: spinsLeft, spunToday: true, result: null });
+  set({ wheelDeg: cur + 5 * 360 + delta, spinning: true, spins: spinsLeft, spunNow: true, result: null });
   clearTimeout(spinTimer);
   spinTimer = window.setTimeout(() => {
     set({ spinning: false, result: idx });

@@ -29,7 +29,7 @@ const emoteStyle = 'flex: none; width: 44px; height: 54px; object-fit: contain';
         </div>
         <div class="w-info">
           <h3 class="only-desk" style={h3big}>Roata lui Lucky</h3>
-          <p style="margin: 6px 0 0; color: #C9D2DF">Abonații: 2 ore în chat pe zi = o rotire.</p>
+          <p style="margin: 6px 0 0; color: #C9D2DF">2 ore în chat la fiecare 6 ore = o rotire.</p>
           <div {...iff('isIn')} style="margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px">
             <strong data-text="spinsText" style={`font-family: ${cond}; font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase`}>{v.spinsText}</strong>
             <span role="img" aria-label={v.flakesLabel} data-attr="aria-label:flakesLabel" data-region="flakes" style="display: inline-flex; gap: 4px" set:html={views.flakes(v)} />
