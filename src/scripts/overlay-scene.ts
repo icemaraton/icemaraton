@@ -589,7 +589,7 @@ function drawTop() {
     don: first(b?.donations, '€'),
     gifts: first(b?.gifts, 'subs'),
     bits: first(b?.bits, 'biți'),
-    viewers: viewer ? { name: viewer.name, val: `${count(viewer.hours, 'oră', 'ore')} în chat` } : null,
+    viewers: viewer ? { name: viewer.name, val: count(viewer.hours, 'oră', 'ore') } : null,
   };
   for (const [k, c] of Object.entries(cells)) {
     const n = topEl.querySelector<HTMLElement>(`[data-top="${k}"]`)!;

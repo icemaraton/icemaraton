@@ -332,15 +332,17 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-spon-in { width: 100%; height: 100%; display: grid; place-items: center; }
       .ov-spon-in img { display: block; max-width: 76%; max-height: 56%; object-fit: contain; }
       .ov-spon-in span { font: italic 800 40px 'Barlow Condensed', sans-serif; color: #C9D6E6; }
-      /* «Top 1» piece (?part=top, owner 14 Dec 2026): first place in each category, four cells in a row. */
-      .ov-top { position: absolute; left: 8px; top: 8px; width: 864px; height: 104px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #08101A; border: 2px solid #1C2A3A; }
-      .tp1 { min-width: 0; padding: 12px 18px; display: flex; flex-direction: column; justify-content: center; }
-      .tp1 + .tp1 { border-left: 1px solid #1C2A3A; }
+      /* «Top 1» piece (?part=top, owner 14 Dec 2026): vertical, one row per category: the #1's name and
+         how much they gave. */
+      .ov-top { position: absolute; left: 8px; top: 8px; width: 344px; height: 300px; box-sizing: border-box; display: grid; grid-template-rows: repeat(4, 1fr); background: #08101A; border: 2px solid #1C2A3A; }
+      .tp1 { min-width: 0; padding: 8px 18px; display: flex; flex-direction: column; justify-content: center; }
+      .tp1 + .tp1 { border-top: 1px solid #1C2A3A; }
       .tp1 p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .tp1-l { font: italic 800 15px 'Barlow Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ice); }
-      .tp1-n { margin-top: 2px !important; font: italic 900 30px/1.05 'Barlow Condensed', sans-serif; color: #F2F5FA; }
+      .tp1-l { font: italic 800 14px 'Barlow Condensed', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8FA3BC; }
+      .tp1-row { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+      .tp1-n { flex: 1; min-width: 0; font: italic 900 30px/1.05 'Barlow Condensed', sans-serif; color: #F2F5FA; }
       .tp1-n.empty { color: #5F6E82; }
-      .tp1-v { margin-top: 2px !important; font-size: 16px; font-weight: 600; color: #AEB8C7; }
+      .tp1-v { flex: none; font: italic 800 26px/1.05 'Barlow Condensed', sans-serif; color: var(--ice); }
       .ov-promo strong { color: #F2F5FA; letter-spacing: .06em; }
       .ov-promo { max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
       .ov-code { position: absolute; left: 24px; bottom: 170px; width: 400px; padding: 14px 18px; background: rgba(5,6,8,.94); border: 1px solid #2A3445; opacity: 0; transition: opacity .6s; }
@@ -701,10 +703,10 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       <p class="ov-promo" data-part="promo">Cu sprijinul <strong></strong><span data-pline></span></p>
       <div class="ov-spon" data-part="sponsors"><div class="ov-spon-in" data-spon></div></div>
       <div class="ov-top" data-part="top">
-        <div class="tp1"><p class="tp1-l">Donatori</p><p class="tp1-n" data-top="don"></p><p class="tp1-v" data-topv="don"></p></div>
-        <div class="tp1"><p class="tp1-l">Subs dăruite</p><p class="tp1-n" data-top="gifts"></p><p class="tp1-v" data-topv="gifts"></p></div>
-        <div class="tp1"><p class="tp1-l">Biți</p><p class="tp1-n" data-top="bits"></p><p class="tp1-v" data-topv="bits"></p></div>
-        <div class="tp1"><p class="tp1-l">Top viewers</p><p class="tp1-n" data-top="viewers"></p><p class="tp1-v" data-topv="viewers"></p></div>
+        <div class="tp1"><p class="tp1-l">Top donator</p><div class="tp1-row"><p class="tp1-n" data-top="don"></p><p class="tp1-v" data-topv="don"></p></div></div>
+        <div class="tp1"><p class="tp1-l">Top subs dăruite</p><div class="tp1-row"><p class="tp1-n" data-top="gifts"></p><p class="tp1-v" data-topv="gifts"></p></div></div>
+        <div class="tp1"><p class="tp1-l">Top biți</p><div class="tp1-row"><p class="tp1-n" data-top="bits"></p><p class="tp1-v" data-topv="bits"></p></div></div>
+        <div class="tp1"><p class="tp1-l">Top viewer</p><div class="tp1-row"><p class="tp1-n" data-top="viewers"></p><p class="tp1-v" data-topv="viewers"></p></div></div>
       </div>
     </div>
 
