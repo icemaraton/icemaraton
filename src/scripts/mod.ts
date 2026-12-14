@@ -1471,7 +1471,7 @@ function tombolaHtml(): string {
     const phase = drawn ? 'Câștigător pe ecran' : r.entries_closed_at ? 'Înscrieri închise' : 'Înscrieri deschise';
     return `<li class="rf-item${r.on_stream ? ' on-stream' : ''}" style="display:block">
       <div class="rf-streamline">${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
-        : r.rule === 'discord' && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
+        : (r.rule === 'discord' || r.rule === 'points') && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
         : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
       <div class="fgrid">
         <label class="inline" style="flex:1 1 260px">Premiul<input class="field" id="rf${r.id}Prize" maxlength="120" value="${esc(r.prize)}"></label>

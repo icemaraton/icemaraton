@@ -705,7 +705,7 @@ export class DemoBackend {
           .map((name, i) => ({ id: `demo-${nid}-${i}`, name, body: bodies[i % bodies.length], at: Date.now() - (9 - i) * 60_000, status: (i < 4 ? 'approved' : 'pending') as 'approved' | 'pending', by: i < 4 ? 'modi' : null })) : undefined;
         if (posts) entries.push(...posts.filter((p) => p.status === 'approved').map((p) => p.name));
         list.push({ id: nid, prize: prize.trim(), sponsor: sponsor?.trim() || null, rule: r.rule, minHours: r.minHours, pointsCost: cost, entries, entriesClosed: null, channel: chan, posts,
-          entryAt: Object.fromEntries(entries.map((n, i) => [n, t0 + i * 4000])), onStream: r.rule !== 'discord' && !list.some((x) => x.onStream), ended: null,
+          entryAt: Object.fromEntries(entries.map((n, i) => [n, t0 + i * 4000])), onStream: r.rule !== 'discord' && r.rule !== 'points' && !list.some((x) => x.onStream), ended: null,
           ...ticks, by: this.asMod ? 'modi' : 'icemanlucky', at: Date.now(), draws: [] });
         return nid;
       }
@@ -727,8 +727,8 @@ export class DemoBackend {
       if (r.ended) fail('raffle_ended');
       if (r.rule === 'discord' && r.draws.length) fail('raffle_one_winner');
       if (!r.entriesClosed) r.entriesClosed = Date.now();   // the first draw closes entries
-      // A Discord raffle goes on stream at its draw (migration 20261224100000).
-      if (r.rule === 'discord') (s.raffles ?? []).forEach((x) => { x.onStream = x.id === r.id; });
+      // A Discord or points raffle goes on stream at its draw (migrations 20261224100000, 20261231100000).
+      if (r.rule === 'discord' || r.rule === 'points') (s.raffles ?? []).forEach((x) => { x.onStream = x.id === r.id; });
       const all = [...new Set(this.raffleChances(s, r))];
       const left = this.raffleCanWin(s, r);
       if (!left.length) return fail('raffle_empty');
@@ -757,7 +757,7 @@ export class DemoBackend {
   /** Demo only: while a points raffle on stream is open, another sample viewer redeems every ~3 s. */
   raffleDemoTick() {
     const s = this.load();
-    const r = (s.raffles ?? []).find((x) => x.onStream && !x.ended && x.rule === 'points' && !x.entriesClosed);
+    const r = (s.raffles ?? []).find((x) => !x.ended && x.rule === 'points' && !x.entriesClosed);
     if (!r) return;
     const last = Math.max(0, ...Object.values(r.entryAt ?? {}));
     if (Date.now() - last < 2600 + Math.random() * 1800) return;
@@ -1402,7 +1402,7 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         if (r.ended) fail('raffle_ended');
-        if (a.p_open) { if (r.draws.length) fail('raffle_drawn'); r.entriesClosed = null; if (r.rule === 'discord') r.onStream = false; } else r.entriesClosed ??= Date.now();
+        if (a.p_open) { if (r.draws.length) fail('raffle_drawn'); r.entriesClosed = null; if (r.rule === 'discord' || r.rule === 'points') r.onStream = false; } else r.entriesClosed ??= Date.now();
       });
       case 'mod_raffle_delete': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
@@ -1443,7 +1443,7 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         if (a.p_on && r.ended) fail('raffle_ended');
-        if (a.p_on && r.rule === 'discord' && !r.entriesClosed) fail('discord_entries_open');
+        if (a.p_on && (r.rule === 'discord' || r.rule === 'points') && !r.entriesClosed) fail('discord_entries_open');
         (s.raffles ?? []).forEach((x) => { if (x.id !== r.id) x.onStream = false; });
         r.onStream = !!a.p_on;
       });
