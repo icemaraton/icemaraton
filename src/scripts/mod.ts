@@ -2656,6 +2656,17 @@ if (demo) {
   window.addEventListener('offline', () => { bar.innerHTML = barHtml(); });
   db.auth.onAuthStateChange(() => refresh());
   void load();
+  /** JSON with sorted keys (the database doesn't keep key order between calls), without the Discord bot's
+   *  «last read» time, which moves every 10 s by itself (only whether it is set shows on /mod). */
+  const sameJson = (v: unknown): string => JSON.stringify(v, (_k, x) => x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, k === 'discord_read_at' ? !!x[k] : x[k]])) : x);
+  // Raffles fill up off stream (Twitch points, Discord posts): check every 10 s while /mod is in front
+  // and reload only when something changed (render keeps what is being typed).
+  setInterval(async () => {
+    if (document.visibilityState !== 'visible' || !S.me?.is_moderator) return;
+    const { data } = await (db as any).rpc('mod_raffles');
+    if (data && sameJson(data) !== sameJson(S.raffles)) refresh();
+  }, 10_000);
   // The health card refreshes on its own every minute (only that card: forms being typed stay as they are).
   setInterval(async () => {
     if (document.visibilityState !== 'visible' || !S.me?.is_moderator) return;
