@@ -23,8 +23,10 @@ const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)'
 const demo = params.has('demo');
 
 /** Where the OBS sources go (px in the 1920×1080 scene). */
-export const HOLES = { game: { x: 58, y: 54, w: 1152, h: 648 }, cam: { x: 1325, y: 54, w: 518, h: 291 } };
-const BOX = { timer: { x: 1325, y: 360, w: 518, h: 208 }, tasks: { x: 1325, y: 584, w: 518, h: 388 }, spon: { x: 58, y: 745, w: 1152, h: 227 } };
+export const HOLES = { game: { x: 48, y: 45, w: 1344, h: 756 }, cam: { x: 1440, y: 45, w: 432, h: 243 } };
+// Owner, 14 Dec 2026: a bigger game, a slimmer right column, a shorter sponsor strip. Every value is a
+// multiple of 3, so the 2K source (×4/3) lands on whole pixels.
+const BOX = { timer: { x: 1440, y: 306, w: 432, h: 180 }, tasks: { x: 1440, y: 504, w: 432, h: 531 }, spon: { x: 48, y: 819, w: 1344, h: 216 } };
 
 document.getElementById('compact')!.hidden = true;
 const root = document.getElementById('control')!;

@@ -1630,7 +1630,7 @@ function overlayHtml(): string {
   const bg = S.sceneBg;
   return pieces + `<section class="card wide" id="overlay">
     <h2>Overlay OBS: scena întreagă ${tip('Un Browser Source 2560×1440, peste joc și cameră.')}</h2>
-    <ul class="list"><li><span class="grow"><strong>Camera de control</strong> <span class="pill off">2560 × 1440</span> ${tip('2K: joc 1536×864 la 77,72; cameră 691×388 la 1767,72.\n1080p: joc 1152×648 la 58,54; cameră 518×291 la 1325,54.\n&frame=1 arată locurile.')}
+    <ul class="list"><li><span class="grow"><strong>Camera de control</strong> <span class="pill off">2560 × 1440</span> ${tip('2K: joc 1792×1008 la 64,60; cameră 576×324 la 1920,60.\n1080p: joc 1344×756 la 48,45; cameră 432×243 la 1440,45.\n&frame=1 arată locurile.')}
       <input class="field" readonly value="${esc(control)}" id="ov0" aria-label="Linkul scenei Camera de control" style="width:100%;margin-top:6px"></span><button class="btn-ghost" data-act="copyOv" data-i="0">Copiază</button></li></ul>
     <h3 class="h3s">Fotografia de fundal ${tip('JPG, PNG sau WEBP, max. 10 MB, ideal 2560×1440.')}</h3>
     ${bg ? `<p style="margin:10px 0 0"><img class="scene-img" src="${esc(bg)}" alt="Fotografia de fundal"></p>` : '<p class="empty">Nicio fotografie.</p>'}
