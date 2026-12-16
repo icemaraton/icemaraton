@@ -1452,6 +1452,21 @@ export class DemoBackend {
         for (const x of [...(r.manual ?? [])].sort((p, q) => q.id - p.id)) { const p = get(x.name); p.ext += x.n; p.rows.push(x.id); }
         return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
       }
+      case 'raffle_lists': {
+        // Public lists (migration 20270101180000): the same people and chances /mod shows, names only.
+        const s = this.load();
+        const rank = (r: DemoRaffle) => r.pinned === 'main' ? 0 : r.pinned === 'fixed' ? 1 : 2;
+        const list = (s.raffles ?? []).filter((r) => !r.ended && (r.rule === 'points' || r.rule === 'discord' || r.pinned || (r.manual ?? []).length || (r.tickets ?? []).length))
+          .sort((p, q) => rank(p) - rank(q) || p.id - q.id)
+          .map((r) => ({
+            id: r.id, prize: r.prize, sponsor: r.sponsor, pinned: r.pinned ?? null, rule: r.rule, cost: r.pointsCost ?? null,
+            open: !r.entriesClosed, atStart: r.rule === 'points' && s.timer.status === 'upcoming',
+            wheel: s.prizes.some((p) => p.raffle === r.id && Number(p.weight) > 0), external: r.pinned === 'main' || (r.pinned !== 'fixed' && !!(r.manual ?? []).length),
+            winners: r.draws.map((d) => d.name),
+            list: (this.rpc('mod_raffle_people', { p_id: r.id }) as { name: string; total: number }[]).map((p) => ({ n: p.name, c: p.total })),
+          }));
+        return { v: JSON.stringify(list).length + ':' + list.reduce((t, r) => t + r.list.length, 0), raffles: list };
+      }
       case 'mod_raffle_manual_step': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');

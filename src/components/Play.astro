@@ -144,6 +144,18 @@ const emoteStyle = 'flex: none; width: 44px; height: 54px; object-fit: contain';
           <button type="button" {...iff('bingoOpen')} class={v.bingoBtnClass} data-attr="class:bingoBtnClass" data-action="bingoSave" data-text="bingoBtn" style={`margin-top: 14px; width: 100%; min-height: 50px; font-size: 20px; ${btn}`}>{v.bingoBtn}</button>
         </div>
       </div>
+
+      <!-- Tombole: every raffle's list, live (src/scripts/raffles.ts) -->
+      <div id="tombole" class="g-raffles panel" hidden>
+        <div class="rf-top">
+          <h3 class="h3">Tombole</h3>
+          <p>Toți cei înscriși și șansele lor. Trage serverul, pe stream.</p>
+        </div>
+        <div data-raffles aria-live="off"></div>
+      </div>
     </div>
   </div>
 </section>
+<script>
+  import '../scripts/raffles';
+</script>

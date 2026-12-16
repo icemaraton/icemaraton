@@ -339,7 +339,7 @@
 .ag-tag { flex: none; padding: 0 6px; transform: skewX(-12deg); background: #1A2E44; color: #8FE4FF; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 11px; }
 
 /* ---- Joacă ---- */
-.games { margin-top: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "wheel wheel" "vote sug" "bingo bingo"; gap: 16px; }
+.games { margin-top: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "wheel wheel" "vote sug" "bingo bingo" "raffles raffles"; gap: 16px; }
 .g-wheel { grid-area: wheel; padding: 28px; display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 40px; align-items: center; }
 .g-vote { grid-area: vote; padding: 22px; }
 .g-sug { grid-area: sug; padding: 22px; align-self: start; }
@@ -522,7 +522,7 @@ a.ad-past:hover { border-color: var(--ice); }
   .clip-no, .clip-when { display: none; }
   .clip-title { font-size: 13px; line-height: 1.3; }
   .clip-cta { padding: 6px 10px 10px; font-size: 14px; }
-  .games { grid-template-columns: minmax(0, 1fr); grid-template-areas: "vote" "wheel" "bingo" "sug"; gap: 10px; margin-top: 12px; }
+  .games { grid-template-columns: minmax(0, 1fr); grid-template-areas: "vote" "wheel" "bingo" "raffles" "sug"; gap: 10px; margin-top: 12px; }
   .g-wheel { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; }
   .wheel-box { max-width: 320px; }
   .prize-wrap { display: none; }
@@ -683,3 +683,49 @@ html.booting #page { visibility: hidden; }
 .test-bar { margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 16px; background: #F2C14E; color: #1A1300; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; }
 .test-bar[hidden] { display: none; }
 .test-tag { flex: none; padding: 1px 8px; background: #1A1300; color: #F2C14E; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; letter-spacing: .1em; }
+
+/* ---- Tombole: every raffle's list (src/scripts/raffles.ts) ---- */
+.g-raffles { grid-area: raffles; padding: 28px; }
+.g-raffles[hidden] { display: none; }
+.rf-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.rf-top p { margin: 0; font-size: 14px; color: #8C97A8; }
+.rf-tabs { margin-top: 16px; display: flex; gap: 0; overflow-x: auto; border-bottom: 1px solid #1A2230; scrollbar-width: none; }
+.rf-tab { flex: none; min-height: 46px; padding: 0 18px; background: none; border: 0; border-bottom: 3px solid transparent; color: #8C97A8; cursor: pointer; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; }
+.rf-tab:hover { color: #F2F5FA; }
+.rf-tab[aria-selected="true"] { color: #F2F5FA; border-bottom-color: var(--ice); }
+.rf-tab:focus-visible { outline: 2px solid var(--ice); outline-offset: -2px; }
+.rf-body { margin-top: 18px; }
+.rf-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 28px; }
+.rf-title { min-width: 0; }
+.rf-prize { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: clamp(28px, 3cqi, 44px); line-height: 1; text-transform: uppercase; }
+.rf-by { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #E6C46A; }
+.rf-ways { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rf-way, .rf-state { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; transform: skewX(-12deg); background: #1A2E44; color: #8FE4FF; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.rf-state { background: #1C2230; color: #AEB8C7; }
+.rf-state.on { background: var(--ice); color: #04101A; }
+.rf-state.won { background: #E6C46A; color: #1A1404; }
+.rf-stats { display: flex; gap: 28px; }
+.rf-stats p { margin: 0; display: flex; flex-direction: column; align-items: flex-end; }
+.rf-stats strong { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: clamp(32px, 3.4cqi, 48px); line-height: 1; color: var(--ice); font-variant-numeric: tabular-nums; }
+.rf-stats span { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: #8C97A8; }
+.rf-me { margin: 16px 0 0; padding: 10px 14px; border-left: 3px solid var(--ice); background: #0E1824; font-size: 15px; }
+.rf-me strong { color: var(--ice); }
+.rf-me.off { border-left-color: #2A3445; background: none; color: #AEB8C7; }
+.rf-q { margin-top: 16px; width: 100%; max-width: 360px; min-height: 46px; padding: 0 12px; font-size: 16px; }
+.rf-list { margin-top: 12px; max-height: 420px; overflow-y: auto; border-top: 1px solid #1A2230; scrollbar-color: #2A3445 transparent; }
+.rf-names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
+.rf-names li { min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid #141B26; font-size: 15px; }
+.rf-names .rf-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-names .rf-c { flex: none; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 17px; color: #8FE4FF; font-variant-numeric: tabular-nums; }
+.rf-names li.me { margin: 0 -8px; padding: 8px; background: #0E1824; box-shadow: inset 3px 0 0 var(--ice); }
+.rf-names li.me .rf-n { font-weight: 700; color: #F2F5FA; }
+.rf-empty { margin: 14px 0 0; font-size: 14px; color: #8C97A8; }
+@container page (max-width: 1100px) { .rf-names { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container page (max-width: 760px) {
+  .g-raffles { padding: 16px; }
+  .rf-names { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .rf-tab { padding: 0 12px; font-size: 16px; }
+  .rf-q { max-width: none; }
+  .rf-list { max-height: 360px; }
+}
+@container page (max-width: 420px) { .rf-names { grid-template-columns: minmax(0, 1fr); } }

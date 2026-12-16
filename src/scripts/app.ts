@@ -376,6 +376,7 @@ function checkLegends(d: SiteData) {
 }
 
 function applyMe(me: Me | null) {
+  window.dispatchEvent(new CustomEvent('ice:me', { detail: me ? { name: me.name, login: null } : null }));
   if (!me) {
     set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
@@ -435,6 +436,7 @@ function demoSync(first = false) {
     ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
   };
   raffleNotice(me.raffleWon);
+  window.dispatchEvent(new CustomEvent('ice:me', { detail: me.state === 'out' ? null : { name: me.name, login: null } }));
   const unlocked = data.status === 'live' && (first ? reachedGoals(data) > 0 : reachedGoals(data) > before);
   set(unlocked ? { ...patch, toast: 'goal' } : patch);
   checkLegends(data);
