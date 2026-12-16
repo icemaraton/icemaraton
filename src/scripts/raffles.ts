@@ -6,7 +6,7 @@
 // public.my_raffles(). Loads when «Joacă» comes near the screen, then every 20 s while it is on screen.
 
 import { site } from '../data/site';
-import { fmtInt } from '../lib/format';
+import { fmtInt, rogRed } from '../lib/format';
 
 interface Raffle {
   id: number; prize: string; sponsor: string | null; pinned: string | null; rule: string; cost: number | null;
@@ -112,7 +112,7 @@ function card(r: Raffle): string {
   return `<article class="rf-card${r.pinned === 'main' ? ' main' : ''}${total ? ' in' : ''}" aria-labelledby="rf-p${r.id}">
     <div class="rf-head">${state(r)}</div>
     <h4 id="rf-p${r.id}" class="rf-prize">${esc(r.prize)}</h4>
-    ${r.sponsor ? `<p class="rf-by">de la ${esc(r.sponsor)}</p>` : ''}
+    ${r.sponsor ? `<p class="rf-by">de la ${rogRed(esc(r.sponsor))}</p>` : ''}
     ${me}
     ${list ? `<ul class="rf-ways${loggedIn ? '' : ' plain'}" aria-label="${loggedIn ? 'Șansele tale' : 'Cum intri'}">${list}</ul>` : ''}
     ${winners}

@@ -75,3 +75,6 @@ export function safeUrl(u: string | null | undefined): string | null {
   if (s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\')) return s;
   return /^https?:\/\/[^\s]/i.test(s) && !/[\u0000-\u001f]/.test(s) ? s : null;
 }
+
+/** «ROG» in ASUS ROG's red wherever a sponsor name is written as text (owner, 16 Dec 2026). Takes escaped text. */
+export const rogRed = (escaped: string): string => escaped.replace(/\bROG\b/g, '<span class="rog">ROG</span>');

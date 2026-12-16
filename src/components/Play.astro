@@ -133,7 +133,7 @@ const emoteStyle = 'flex: none; width: 44px; height: 54px; object-fit: contain';
             <div class="line-bar" {...iff('hasLine')} aria-hidden="true" data-region="lineBar" set:html={views.lineBar(v)} />
             <ul class="my-line" {...iff('hasLine')} data-region="myLine" set:html={views.myLine(v)} />
           </div>
-          <p class="kv"><span>Premiul</span><span><span data-text="bingoPrizeName">{v.bingoPrizeName}</span> <span data-text="bingoPrizeBy" style="color: #E6C46A">{v.bingoPrizeBy}</span></span></p>
+          <p class="kv"><span>Premiul</span><span><span data-text="bingoPrizeName">{v.bingoPrizeName}</span> <span data-region="bingoPrizeBy" style="color: #E6C46A" set:html={views.bingoPrizeBy(v)} /></span></p>
           <p class="kv" {...iff('hasBingoWinner')}><span data-text="bingoWinnerLabel">{v.bingoWinnerLabel}</span><span data-text="bingoWinners" style="color: var(--ice); font-weight: 700; text-align: right">{v.bingoWinners}</span></p>
           <p class="kv"><span data-text="bingoCloseLabel">{v.bingoCloseLabel}</span><span data-text="bingoClose">{v.bingoClose}</span></p>
           <p class="kv" style="border-bottom: 0"><span>Au ales o linie</span><span data-text="bingoPlayersLong">{v.bingoPlayersLong}</span></p>

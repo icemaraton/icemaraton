@@ -734,3 +734,6 @@ html.booting #page { visibility: hidden; }
   .rf-card { padding: 16px 16px 12px; }
   .rf-big strong { font-size: 48px; }
 }
+
+/* ASUS ROG: «ROG» in the brand's red where the sponsor is written as text (owner, 16 Dec 2026); 5.1:1 on the panels. */
+.rog { color: #FF2A3D; }
