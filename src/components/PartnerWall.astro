@@ -14,7 +14,7 @@ const anySupp = supporters.some((s) => s.name);
       {partners.map((pt) => (
         <a class="pw-tile ptile" href={pt.url} data-track={`${pt.name}|click`}>
           {pt.logo
-            ? <span class="pw-logo"><img src={pt.logo} alt={pt.name} loading="lazy" decoding="async" style="max-width: 80%; max-height: 44px; object-fit: contain" /></span>
+            ? <span class="pw-logo"><img src={pt.logo} alt={pt.name} loading="lazy" decoding="async" style="max-width: min(80%, 180px); max-height: 44px; object-fit: contain" /></span>
             : <span class="pw-logo pw-empty">LOGO</span>}
           <span class="pw-meta"><strong>{pt.name}</strong><span>{pt.role}</span></span>
         </a>

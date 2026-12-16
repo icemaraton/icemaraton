@@ -19,7 +19,7 @@ export const site = {
   /**
    * The two sponsor levels (no main sponsor since 11 Dec 2026). Used only until sponsors are
    * saved on /mod → Sponsori (DB tiers: 'partner' = Sponsori, 'supporter' = Parteneri).
-   *   Sponsori: up to 4, logos under the title and on the wall.
+   *   Sponsori: 3 (owner, 16 Dec 2026), logos under the title and on the wall.
    *   Parteneri: any number, smaller logos on the wall.
    * logo: a file in public/sponsors/ (SVG or PNG, ideally all-white on transparent);
    * without one the name is shown in a logo box.
@@ -28,7 +28,6 @@ export const site = {
     { name: '[Sponsor 1]', role: 'Premii roată', url: '#', logo: '' },
     { name: '[Sponsor 2]', role: 'Milestones', url: '#', logo: '' },
     { name: '[Sponsor 3]', role: 'Ora dublă', url: '#', logo: '' },
-    { name: '[Sponsor 4]', role: 'Bingo', url: '#', logo: '' },
   ] as { name: string; role: string; url: string; logo: string }[],
   supporters: Array.from({ length: 6 }, () => ({ name: '', url: '#', logo: '' })) as { name: string; url: string; logo: string }[],
   /**

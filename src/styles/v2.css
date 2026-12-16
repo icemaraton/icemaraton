@@ -185,7 +185,7 @@
 .pw-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
 .pw-title { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: clamp(26px, 2.4cqi, 34px); line-height: 1; text-transform: uppercase; }
 .pw-side { margin: 0; color: #AEB8C7; }
-.pw-grid { margin-top: 20px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pw-grid { margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pw-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px; background: #090C11; border: 1px solid #1C2230; color: #F2F5FA; text-decoration: none; }
 .pw-logo { height: 56px; display: grid; place-items: center; }
 .pw-empty { border: 1px dashed #2A3445; font-size: 12px; color: #7D8899; }
@@ -207,6 +207,7 @@
 .addtime .rates { list-style: none; margin: 14px 0 0; padding: 0; flex-wrap: wrap; overflow: visible; }
 @container page (max-width: 1000px) {
   .pw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pw-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .at-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (max-width: 760px) {

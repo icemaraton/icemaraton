@@ -5,7 +5,8 @@
 import type { Sponsor } from '../data/types';
 import { brandColor } from './format';
 
-export const PARTNER_SLOTS = 4;
+/** Three Sponsori (owner, 16 Dec 2026: «there will be only 3 sponsors»; was 4). */
+export const PARTNER_SLOTS = 3;
 export const SUPPORTER_SLOTS = 6;
 
 const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -39,7 +40,7 @@ export function partnerWallHtml(list: Sponsor[]): string {
   const tileStyle = 'height: 56px; display: grid; place-items: center; background: #090C11; border: 1px solid #1C2230';
   return `<div class="pw-grid">
     ${pSlots.map((p) => p ? `<a class="pw-tile ptile" href="${href(p)}"${track(p)}>
-        ${p.logo ? `<span class="pw-logo"><img src="${esc(p.logo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="max-width: 80%; max-height: 44px; object-fit: contain" /></span>` : '<span class="pw-logo pw-empty">LOGO</span>'}
+        ${p.logo ? `<span class="pw-logo"><img src="${esc(p.logo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="max-width: min(80%, 180px); max-height: 44px; object-fit: contain" /></span>` : '<span class="pw-logo pw-empty">LOGO</span>'}
         ${p.cta ? `<span class="pw-cta">${brandColor(esc(p.cta))}</span>` : `<span class="pw-meta"><strong>${esc(p.name)}</strong><span>${esc(p.role ?? '')}</span></span>`}
       </a>` : `<span class="pw-tile ptile"><span class="pw-logo pw-empty">LOGO</span><span class="pw-meta"><strong>Sponsor</strong><span></span></span></span>`).join('')}
   </div>
