@@ -152,6 +152,11 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       /* The big raffle (pinned 'main'): gold, the only gold raffle on /mod. */
       .rf-item.rf-main { box-shadow: inset 4px 0 0 #F2C14E; background: rgba(242, 193, 78, .06); padding-left: 16px; padding-right: 12px; }
       .rf-ext > summary { color: #F2C14E; }
+      /* The two other fixed raffles: green and violet (stripe, tint, tag and the entries list). */
+      .rf-item.rf-fix { --rf: #4ADE80; box-shadow: inset 4px 0 0 var(--rf); background: color-mix(in srgb, var(--rf) 6%, transparent); padding-left: 16px; padding-right: 12px; }
+      .rf-item.rf-fix1 { --rf: #B794FF; }
+      .rf-fix .pill.rf-tag { background: var(--rf); color: #0B0F14; }
+      .rf-fix details[data-manual] > summary { color: var(--rf); }
       .rf-people { padding: 0 16px; }
       .rf-ppl { margin: 10px 0 4px; max-height: 420px; overflow: auto; }
       .rf-ppl li { gap: 8px; }

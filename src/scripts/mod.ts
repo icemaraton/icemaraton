@@ -1562,13 +1562,16 @@ function tombolaHtml(): string {
     ${raffleTicks('rf')}
     <p class="hint" id="rfCount">${P && P.key.startsWith('rf:') && P.n !== null ? `Pe listă acum: <strong>${fmtInt(P.n)}</strong>` : 'Pe listă acum: se numără…'}</p>`;
   const rank = (r: Raffle) => (r.pinned === 'main' ? 0 : r.pinned === 'fixed' ? 1 : 2);
-  const active = S.raffles.filter((r) => !r.ended_at).sort((a, b) => rank(a) - rank(b)), ended = S.raffles.filter((r) => r.ended_at);
+  // Each fixed raffle has its own colour (owner, 16 Dec 2026): the big one gold, then green and violet (by id).
+  const fixedIds = S.raffles.filter((r) => r.pinned === 'fixed').map((r) => r.id).sort((a, b) => a - b);
+  const tone = (r: Raffle) => (r.pinned === 'main' ? 'rf-main' : r.pinned === 'fixed' ? `rf-fix rf-fix${fixedIds.indexOf(r.id) % 2}` : '');
+  const active = S.raffles.filter((r) => !r.ended_at).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? a.id - b.id : 0)), ended = S.raffles.filter((r) => r.ended_at);
   const rows = active.map((r) => {
     const drawn = r.draws.length > 0;
     const last = r.draws[r.draws.length - 1];
     const phase = drawn ? 'Câștigător pe ecran' : r.entries_closed_at ? 'Înscrieri închise' : 'Înscrieri deschise';
-    return `<li class="rf-item${r.on_stream ? ' on-stream' : ''}${r.pinned === 'main' ? ' rf-main' : ''}" style="display:block">
-      <div class="rf-streamline">${r.pinned === 'main' ? '<span class="pill gold">Principală</span> ' : r.pinned === 'fixed' ? '<span class="pill white">Fixă</span> ' : ''}${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
+    return `<li class="rf-item${r.on_stream ? ' on-stream' : ''} ${tone(r)}" style="display:block">
+      <div class="rf-streamline">${r.pinned === 'main' ? '<span class="pill gold">Principală</span> ' : r.pinned === 'fixed' ? '<span class="pill rf-tag">Fixă</span> ' : ''}${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
         : (r.rule === 'discord' || r.rule === 'points') && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
         : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
       <div class="fgrid">
