@@ -43,6 +43,8 @@ const scale = Math.min(2, Math.max(0.5, Number(params.get('scale')) || 1));
 const overlayKey = params.get('key');
 const promoMinutes = params.has('promo') ? Math.max(0, Number(params.get('promo')) || 0) : 10;
 const codeSecs = Math.min(600, Math.max(10, Number(params.get('codeSecs')) || 60));
+// Time on screen: set per code on /mod (migration 20270101290000); ?codeSecs= still wins when given.
+const screenSecs = (c: { screen_secs?: number | null }) => (params.get('codeSecs') ? codeSecs : c.screen_secs || codeSecs);
 
 document.body.classList.toggle('calm', calm);
 // Every overlay fits its Browser Source (owner, 24 Nov: all overlays at 2K). The scene and the pause
@@ -521,7 +523,7 @@ const emoteSrc = document.getElementById('ov-assets')?.dataset.emote ?? '';
 // ---- Secret code (calm panel) ----------------------------------------------------------
 let shownCode = '';
 let codeTimer: number | undefined;
-function showCode(c: { code: string; sponsor: string | null; expires_at: string } | null) {
+function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null } | null) {
   const el = $('.ov-code');
   if (!show.has('code')) return;
   if (!c) { if (shownCode && !shownCode.startsWith('TEST')) { el.classList.remove('show'); shownCode = ''; } return; }
@@ -537,7 +539,7 @@ function showCode(c: { code: string; sponsor: string | null; expires_at: string 
   };
   tick();
   codeTimer = window.setInterval(tick, 1000);
-  window.setTimeout(() => { if (shownCode === c.code) { el.classList.remove('show'); clearInterval(codeTimer); } }, Math.max(5_000, Math.min(codeSecs * 1000, end - Date.now())));
+  window.setTimeout(() => { if (shownCode === c.code) { el.classList.remove('show'); clearInterval(codeTimer); } }, Math.max(5_000, Math.min(screenSecs(c) * 1000, end - Date.now())));
 }
 
 // ---- «Sponsorii» piece (?part=sponsors): the Sponsori one at a time -------------------------
@@ -778,7 +780,7 @@ if (params.has('demo')) {
       api.raffleDemoTick();   // demo: sample viewers keep entering the raffle on stream
       data = api.toSiteData();
       const cc = api.currentCode();
-      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString() } : null);
+      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString(), screen_secs: cc.screen ?? null } : null);
       queueEvents(api.state.events.filter((e) => lastId === null || e.id > lastId).reverse().map(tickerItem), lastId === null);
       onData(first);
       first = false;

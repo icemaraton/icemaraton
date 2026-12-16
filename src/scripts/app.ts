@@ -203,6 +203,7 @@ const errors: Record<string, string> = {
   bingo_not_open: 'Bingo nu s-a deschis încă.',
   bad_code: 'Cod greșit sau expirat.',
   already_claimed: 'Ai folosit deja codul ăsta.',
+  code_used_up: 'Codul s-a terminat.',
   too_many_attempts: 'Prea multe încercări. Așteaptă un minut.',
   bad_pick: 'Alege o linie întreagă de pe cartonaș.',
   not_a_line: 'Alege o linie întreagă.',

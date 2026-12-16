@@ -121,7 +121,7 @@ export interface DemoState {
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
   prizes: DemoPrize[];
   /** Secret codes shown on stream (newest first) and the viewer's claims. */
-  codes: { code: string; sponsor: string | null; shownAt: number; expiresAt: number; claims: number; mine: boolean }[];
+  codes: { code: string; sponsor: string | null; shownAt: number; expiresAt: number; claims: number; mine: boolean; max?: number | null; screen?: number }[];
   promo: { clicks: number; copies: number; doubleHours: number; donatedInHours: number };
   mods: string[];
   streamerConnected: boolean;
@@ -818,14 +818,22 @@ export class DemoBackend {
   }
 
   // ---- Secret codes (same rules as the database) ------------------------------
-  currentCode() { const now = Date.now(); return this.load().codes.find((c) => c.shownAt <= now && c.expiresAt > now) ?? null; }
+  currentCode() { const now = Date.now(); return this.load().codes.find((c) => c.shownAt <= now && c.expiresAt > now && !(c.max && c.claims >= c.max)) ?? null; }
+  /** Code options from /mod (kept in their own localStorage key, so every tab of the demo sees them). */
+  get codeOpts(): { chars: 'mixed' | 'digits' | 'letters'; len: number; minutes: number; screen: number; max: number | null } {
+    const d = { chars: 'mixed' as const, len: 6, minutes: 10, screen: 60, max: null };
+    try { return { ...d, ...JSON.parse(localStorage.getItem('icemaraton-demo-code-opts') ?? '{}') }; } catch { return d; }
+  }
+  set codeOpts(o) { try { localStorage.setItem('icemaraton-demo-code-opts', JSON.stringify(o)); } catch { /* storage blocked */ } }
   codeShow(sponsor: string | null, minutes = 10) {
     return this.mutate((s) => {
-      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const r = () => A[Math.floor(Math.random() * A.length)];
+      const o = this.codeOpts;
+      const A = o.chars === 'digits' ? '0123456789' : o.chars === 'letters' ? 'ABCDEFGHJKLMNPQRSTUVWXYZ' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const half = o.len >= 6 ? Math.floor(o.len / 2) : 0;
+      const code = Array.from({ length: o.len }, (_, i) => A[Math.floor(Math.random() * A.length)] + (i + 1 === half ? '-' : '')).join('');
       const now = Date.now();
       s.codes.forEach((c) => { if (c.expiresAt > now) c.expiresAt = now; });
-      const c = { code: `${r()}${r()}${r()}-${r()}${r()}${r()}`, sponsor: sponsor?.trim() || null, shownAt: now, expiresAt: now + minutes * MIN, claims: 0, mine: false };
+      const c = { code, sponsor: sponsor?.trim() || null, shownAt: now, expiresAt: now + minutes * MIN, claims: 0, mine: false, max: o.max, screen: o.screen };
       s.codes.unshift(c);
       s.codes = s.codes.slice(0, 20);
       return { code: c.code, sponsor: c.sponsor, expires_at: new Date(c.expiresAt).toISOString() };
@@ -837,9 +845,10 @@ export class DemoBackend {
       if (s.viewer.state === 'out') fail('not_logged_in');
       const norm = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const now = Date.now();
-      const c = s.codes.find((x) => x.code.replace('-', '') === norm && x.shownAt <= now && x.expiresAt > now);
+      const c = s.codes.find((x) => x.code.replace(/-/g, '') === norm && x.shownAt <= now && x.expiresAt > now);
       if (!c) fail('bad_code');
       if (c!.mine) fail('already_claimed');
+      if (c!.max && c!.claims >= c!.max) fail('code_used_up');
       c!.mine = true; c!.claims += 1; s.viewer.bonus += 1;
       return c!.sponsor;
     });
@@ -1354,7 +1363,8 @@ export class DemoBackend {
       suggestions: s.suggestions.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, body: x.body, created_at: iso(x.at)!, viewers: { login: x.user, display_name: x.user } })),
       prizes: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: won(s, x).win, is_win: true } })),
       wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight, raffle_id: p.raffle ?? null })),
-      codes: s.codes.map((c) => ({ code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims })),
+      codes: s.codes.map((c) => ({ code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims, max: c.max ?? null, screen: c.screen })),
+      codeOpts: { ...this.codeOpts },
       overlayKey: 'demo',
       report: this.sponsorReport(),
       mods: s.mods.map((login) => ({ login, display_name: login === 'icemanlucky' ? 'Icemanlucky' : null })),
@@ -1383,7 +1393,19 @@ export class DemoBackend {
       case 'mod_freeze': return this.freeze(Number(a.p_minutes));
       case 'mod_double_hour': return this.doubleHour(ms(a.p_from) ?? Date.now(), Number(a.p_minutes) || 60, a.p_sponsor ?? null);
       case 'mod_set_prizes': return this.setPrizes(a.p_prizes);
-      case 'mod_code_show': return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10);
+      case 'mod_code_show': {
+        const p = a.p_opts;
+        if (p) {
+          if (!['mixed', 'digits', 'letters'].includes(p.chars ?? 'mixed')) fail('bad_chars');
+          const len = Number(p.len ?? 6), screen = Number(p.screen ?? 60), max = Number(p.max) || null;
+          if (!(len >= 4 && len <= 10)) fail('bad_len');
+          if (!(screen >= 10 && screen <= 600)) fail('bad_screen');
+          if (max !== null && max < 1) fail('bad_max');
+          this.codeOpts = { chars: p.chars ?? 'mixed', len, minutes: Number(a.p_minutes) || 10, screen, max };
+        }
+        return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10);
+      }
+      case 'mod_code_options': return { ...this.codeOpts };
       case 'mod_code_end': return this.codeEnd();
       case 'mod_end_timer': if (this.asMod) fail('only_broadcaster'); return this.endTimer();
       case 'mod_open_round': return this.openRound(a.p_challenges, Number(a.p_minutes) || 60);

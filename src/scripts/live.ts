@@ -424,7 +424,7 @@ export class Live {
 
   /** The OBS overlay's current secret code (private key from /mod). */
   overlayCode(key: string) {
-    return this.anon<{ code: string; sponsor: string | null; expires_at: string }[]>('overlay_code', { p_key: key });
+    return this.anon<{ code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null }[]>('overlay_code', { p_key: key });
   }
 
   /** Count a sponsor click / code copy (no personal data). */

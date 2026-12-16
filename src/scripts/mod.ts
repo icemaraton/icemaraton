@@ -60,6 +60,11 @@ const errors: Record<string, string> = {
   no_bingo_winners: 'Nimeni cu bingo încă.',
   freeze_in_past: 'Alege o dată din viitor.',
   bad_minutes: 'Minute peste 0.',
+  bad_chars: 'Alege formatul.',
+  bad_len: 'Caractere: între 4 și 10.',
+  bad_screen: 'Pe ecran: între 10 și 600 de secunde.',
+  bad_max: 'Intrări: cel puțin 1.',
+  no_free_code: 'Nu mai sunt coduri libere. Pune mai multe caractere.',
   bad_clip: 'Linkul începe cu https://',
   timer_ended: 'Maratonul s-a încheiat.',
   protected_broadcaster: 'Streamerul nu poate fi scos.',
@@ -317,7 +322,8 @@ let S: {
   /** Wheel slices (2–16) as stored, and the copy being edited. */
   wheel: { short_label: string; full_label: string; win_label: string | null; sponsor: string | null; is_win: boolean; weight: number; raffle_id: number | null }[];
   wheelDraft: { short_label: string; full_label: string; sponsor: string; is_win: boolean; weight: string; raffle: string }[] | null;
-  codes: { code: string; sponsor: string | null; shown_at: string | null; expires_at: string | null; claims: number }[];
+  codes: { code: string; sponsor: string | null; shown_at: string | null; expires_at: string | null; claims: number; max?: number | null; screen?: number }[];
+  codeOpts: { chars: 'mixed' | 'digits' | 'letters'; len: number; minutes: number; screen: number; max: number | null } | null;
   overlayKey: string | null;
   report: any;
   bingo: {
@@ -360,7 +366,7 @@ let S: {
   rSwap: number | null;
   /** The level picked for a round opened by hand (null = the auto round's level). */
   voteLevel: string | null;
-} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], overlayKey: null, report: null };
+} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codeOpts: null, overlayKey: null, report: null };
 /** Bingo phase (as private.bingo_phase): moderators open and close it; no ticks until the close (owner, 24 Nov). */
 const bingoPhase = (): 'soon' | 'open' | 'closed' => {
   const B = S.bingo;
@@ -476,7 +482,7 @@ async function load() {
   }
   const anyDb = db as any;
   // Everything /mod shows, requested at once (one round trip instead of a chain of ten).
-  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus]] = await Promise.all([
+  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles, codeOpts], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus]] = await Promise.all([
     knownMod ? meQuery : Promise.resolve(null),
     Promise.all([
     db.rpc('mod_status'),
@@ -492,7 +498,7 @@ async function load() {
     ]),
     Promise.all([
       db.from('prizes').select('short_label, full_label, win_label, sponsor, is_win, weight, raffle_id').order('position'),
-      db.rpc('mod_codes'), db.rpc('mod_overlay_key'), db.rpc('mod_sponsor_report'), anyDb.rpc('mod_raffles'),
+      db.rpc('mod_codes'), db.rpc('mod_overlay_key'), db.rpc('mod_sponsor_report'), anyDb.rpc('mod_raffles'), anyDb.rpc('mod_code_options'),
     ]),
     anyDb.rpc('mod_health'), anyDb.rpc('mod_autopilot'), anyDb.rpc('mod_sponsors'),
     anyDb.rpc('public_state', { p_have: {} }), anyDb.rpc('mod_chat_status'),
@@ -517,6 +523,7 @@ async function load() {
   S.chat = (chat.data as typeof S.chat) ?? null;
   S.wheel = (wheel.data ?? []) as typeof S.wheel;
   S.codes = (codes.data ?? []) as typeof S.codes;
+  S.codeOpts = (codeOpts.data as typeof S.codeOpts) ?? null;
   S.overlayKey = (okey.data as string | null) ?? null;
   S.report = report.data ?? null;
   S.goals = (goals.data ?? []) as typeof S.goals;
@@ -961,7 +968,7 @@ function barHtml(): string {
     <span class="bar-clock" data-left>${live ? left(Date.parse(t.ends_at) - (frozen ? Date.parse(t.paused_until) : now)) : '—'}</span>
     ${live && frozen ? `<span class="chip frost">ÎNGHEȚAT PÂNĂ LA ${esc(when(t.paused_until))}</span>` : ''}
     ${dbl ? `<span class="chip dbl">ORA DUBLĂ ${dblNow ? `×2 PÂNĂ LA ${hm(t.double_until)}` : esc(when(t.double_from))}${t.double_sponsor ? ` · ${esc(String(t.double_sponsor).toUpperCase())}` : ''}</span>` : ''}
-    ${(() => { const c = S.codes.find((x) => x.expires_at && Date.parse(x.expires_at) > now); return c ? `<span class="chip run">COD ${esc(c.code)} · ${c.claims}</span>` : ''; })()}
+    ${(() => { const c = S.codes.find((x) => x.expires_at && Date.parse(x.expires_at) > now); return c ? `<span class="chip run">COD ${esc(c.code)} · ${c.claims}${c.max ? `/${c.max}` : ''}</span>` : ''; })()}
     <span class="grow"></span>${healthDots()}${who}`;
 }
 
@@ -997,7 +1004,7 @@ function dashHtml(t: Record<string, any>, live: boolean, remaining: number, now:
   const states = [
     frozen ? `<span class="pill-s">ÎNGHEȚAT PÂNĂ LA ${hmRo(t.paused_until)}</span>` : '',
     dblNow ? `<span class="pill-s">ORA DUBLĂ ×2 PÂNĂ LA ${hmRo(t.double_until)}${t.double_sponsor ? ` · ${esc(String(t.double_sponsor).toUpperCase())}` : ''}</span>` : '',
-    cur ? `<span class="pill-s">COD ${esc(cur.code)} · ${cur.claims} REVENDICĂRI</span>` : '',
+    cur ? `<span class="pill-s">COD ${esc(cur.code)} · ${cur.claims}${cur.max ? `/${cur.max}` : ''} REVENDICĂRI</span>` : '',
     S.now?.note ? `<span class="pill-s">NOTĂ: ${esc(S.now.note)}</span>` : '',
   ].join('');
   const needsLive = '<p class="muted" style="margin:0">Doar cât e LIVE.</p>';
@@ -1012,9 +1019,17 @@ function dashHtml(t: Record<string, any>, live: boolean, remaining: number, now:
     double: !live ? needsLive : `<div class="row"><label class="inline">Minute<input class="field" type="number" inputmode="numeric" id="dblMin" value="60"></label>
         <label class="inline" style="flex:1 1 200px">Oferită de<input class="field" id="dblSponsor" list="sponsorNames" placeholder="opțional"></label>
         <button class="btn-primary" data-act="doubleNow">Pornește acum</button></div>`,
-    code: !live ? needsLive : `<div class="row"><label class="inline" style="flex:1 1 200px">Oferit de<input class="field" id="codeSponsor" list="sponsorNames" value="" maxlength="60"></label>
-        <label class="inline">Minute<input class="field" type="number" inputmode="numeric" id="codeMin" value="10" min="1" max="60"></label>
-        <button class="btn-primary" data-act="codeShow">Arată pe stream</button>${cur ? '<button class="btn-ghost" data-act="codeEnd">Oprește</button>' : ''}</div>`,
+    code: !live ? needsLive : (() => {
+      const o = S.codeOpts ?? { chars: 'mixed', len: 6, minutes: 10, screen: 60, max: null };
+      const opt = (v: string, t: string) => `<option value="${v}"${o.chars === v ? ' selected' : ''}>${t}</option>`;
+      return `<div class="row"><label class="inline" style="flex:1 1 200px">Oferit de<input class="field" id="codeSponsor" list="sponsorNames" value="" maxlength="60"></label>
+        <label class="inline">Valabil (min)<input class="field" type="number" inputmode="numeric" id="codeMin" value="${o.minutes}" min="1" max="60"></label>
+        <button class="btn-primary" data-act="codeShow">Arată pe stream</button>${cur ? '<button class="btn-ghost" data-act="codeEnd">Oprește</button>' : ''}</div>
+      <div class="row"><label class="inline">Format<select class="field" id="codeChars">${opt('mixed', 'Litere și cifre')}${opt('digits', 'Doar cifre')}${opt('letters', 'Doar litere')}</select></label>
+        <label class="inline">Caractere<input class="field" type="number" inputmode="numeric" id="codeLen" value="${o.len}" min="4" max="10"></label>
+        <label class="inline">Pe ecran (sec)<input class="field" type="number" inputmode="numeric" id="codeScreen" value="${o.screen}" min="10" max="600"></label>
+        <label class="inline">Câte intrări<input class="field" type="number" inputmode="numeric" id="codeMax" value="${o.max ?? ''}" min="1" placeholder="oricâte"></label></div>`;
+    })(),
     note: `<p class="muted" style="margin:0">Twitch: ${esc(S.now?.title ?? '—')}</p>
       <div class="row"><input class="field" id="nowNote" placeholder="ex: Pauză de masă, revin în 15 min" maxlength="140" aria-label="Notă pe site" style="flex:1 1 260px;min-width:0">
         <label class="inline">Minute<input class="field" type="number" id="nowMin" value="30" min="1" max="1440"></label>
@@ -2333,7 +2348,8 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     (document.querySelector(`[data-act="wheelMove"][data-i="${j}"][data-d="${el.dataset.d}"]`) as HTMLButtonElement | null)?.focus();
   },
   codeShow: async () => {
-    const r: any = await call('mod_code_show', { p_sponsor: val('codeSponsor'), p_minutes: num('codeMin') || 10 }, 'Cod nou pe stream.');
+    const r: any = await call('mod_code_show', { p_sponsor: val('codeSponsor'), p_minutes: num('codeMin') || 10,
+      p_opts: { chars: val('codeChars') || 'mixed', len: num('codeLen') || 6, screen: num('codeScreen') || 60, max: num('codeMax') || null } }, 'Cod nou pe stream.');
     if (r?.code) say(`Codul pe stream: ${r.code}`);
   },
   codeEnd: () => call('mod_code_end', {}, 'Codul a fost oprit.'),
