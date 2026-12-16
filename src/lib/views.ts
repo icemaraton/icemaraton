@@ -6,7 +6,7 @@
 // come from Twitch and the backend.
 
 import type { Vals } from './derive';
-import { rogRed, safeUrl } from './format';
+import { brandRed, safeUrl } from './format';
 import { badgeDefs, badgeIcons, PRISM, rankColors, tierColors } from '../data/content';
 
 export function esc(v: unknown): string {
@@ -24,9 +24,9 @@ const LOCK =
 const CHECK =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true" style="position: absolute; top: 8px; right: 8px"><path d="M4 12l5 5L20 6"></path></svg>';
 
-/** «· de la ASUS ROG» under the bingo card (a region so ROG can be red). */
-function bingoPrizeBy(v: Vals): string {
-  return rogRed(esc(v.bingoPrizeBy));
+/** The bingo prize and «· de la …» (gold) under the card; a region so ROG / HyperX can be red. */
+function bingoPrize(v: Vals): string {
+  return `${brandRed(esc(v.bingoPrizeName))}${v.bingoPrizeBy ? ` <span style="color: #E6C46A">${brandRed(esc(v.bingoPrizeBy))}</span>` : ''}`;
 }
 
 function ticker(v: Vals): string {
@@ -194,7 +194,7 @@ function recentWins(v: Vals): string {
   return v.recentWins
     .map(
       (w) => `<li style="display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1A2230">
-<span style="flex: 1 1 auto; min-width: 0"><strong style="color: #F2F5FA">${esc(w.user)}</strong> <span style="color: #8C97A8">a câștigat</span> ${esc(w.prize)}${w.sponsor ? ` <span style="color: #8C97A8">de la</span> <strong style="color: var(--ice)">${rogRed(esc(w.sponsor))}</strong>` : ''}</span>
+<span style="flex: 1 1 auto; min-width: 0"><strong style="color: #F2F5FA">${esc(w.user)}</strong> <span style="color: #8C97A8">a câștigat</span> ${esc(w.prize)}${w.sponsor ? ` <span style="color: #8C97A8">de la</span> <strong style="color: var(--ice)">${brandRed(esc(w.sponsor))}</strong>` : ''}</span>
 <span style="flex: none; color: #7D8899">${esc(w.ago)}</span>
 </li>`,
     )
@@ -458,7 +458,7 @@ function advent(v: Vals): string {
 }
 
 export const views = {
-  bingoPrizeBy,
+  bingoPrize,
   ticker,
   voteTabs: (v: Vals) => tabs(v.voteTabs, 'vote', '20px', ' letter-spacing: 0.03em;'),
   challenges,

@@ -617,7 +617,8 @@ export function derive(s: State, d: SiteData) {
     lineName: lineIdx >= 0 ? `Linia ta · ${lineDefs[lineIdx].name}` : 'Linia ta',
     lineHits: `${lineHits} din ${myLine.length || lineLen}`, bingoSide: lineLen,
     bingoPrizeName: B.prize && !B.prize.startsWith('[') ? B.prize.charAt(0).toUpperCase() + B.prize.slice(1) : 'Se anunță în curând',
-    bingoPrizeBy: B.prizeSponsor ? `· de la ${B.prizeSponsor}` : '',
+    // «· de la X», unless the prize already names X («Căști HyperX …» from HyperX).
+    bingoPrizeBy: B.prizeSponsor && !(B.prize ?? '').toLowerCase().includes(B.prizeSponsor.toLowerCase()) ? `· de la ${B.prizeSponsor}` : '',
     hasBingoWinner: !!B.winners?.length,
     bingoWinnerLabel: (B.winners?.length ?? 0) > 1 ? 'Câștigători' : 'Câștigător',
     bingoWinners: (B.winners ?? []).map((w) => w.name).join(', '),
