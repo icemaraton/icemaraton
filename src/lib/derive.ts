@@ -483,7 +483,8 @@ export function derive(s: State, d: SiteData) {
   const prizeGroups = catNames.map((name, k) => {
     const list = d.prizes.map((p, i) => ({ p, i })).filter(({ p, i }) => cat(p, i) === k);
     return { name, color: catColors[k], count: list.length,
-      items: k === 3 ? 'mâine ai o rotire nouă' : list.map(({ p }) => p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
+      // A ticket slice shows what its raffle gives in brackets (owner, 16 Dec 2026); other sponsor prizes the sponsor.
+      items: k === 3 ? 'mâine ai o rotire nouă' : list.map(({ p }) => p[4] ? `${p[1]} (${p[4]})` : p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
   }).filter((g) => g.count > 0);
 
   // ---- Advent calendar: the 22 days ----

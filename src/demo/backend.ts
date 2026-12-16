@@ -1203,7 +1203,7 @@ export class DemoBackend {
         .map((c, i) => ({ n: i + 1, title: c.title, round: c.wonRound ?? 0, pct: c.wonPct ?? '—', when: c.scheduledFor ?? 'În curând' })),
       completed: s.challenges.filter((c) => c.status === 'done').sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)).slice(0, 10)
         .map((c) => ({ title: c.title, when: start && c.doneAt ? `ZIUA ${Math.max(1, Math.floor((c.doneAt - start) / DAY) + 1)}` : '', clip: c.clip })),
-      prizes: s.prizes.map((p, i) => [p.short, p.full, prizeColors[i] ?? '#F2F5FA', p.sponsor] as Prize),
+      prizes: s.prizes.map((p, i) => [p.short, p.full, prizeColors[i] ?? '#F2F5FA', p.sponsor, p.raffle != null ? (s.raffles ?? []).find((r) => r.id === p.raffle)?.prize ?? null : null] as Prize),
       losePrize: s.prizes.findIndex((p) => !p.isWin),
       recentWins: [
         ...s.spins.filter((x) => won(s, x).isWin).map((x) => ({ user: x.user, prize: won(s, x).win, at: x.at, sponsor: won(s, x).sponsor })),

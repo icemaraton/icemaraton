@@ -238,7 +238,7 @@ export class Live {
       });
     }
     if (has('prizes') && Array.isArray(P.prizes) && P.prizes.length) {
-      patch.prizes = P.prizes.map((p: Json): Prize => [p.short, p.full, prizeColors[p.position] ?? '#F2F5FA', p.sponsor]);
+      patch.prizes = P.prizes.map((p: Json): Prize => [p.short, p.full, prizeColors[p.position] ?? '#F2F5FA', p.sponsor, p.raffle ?? null]);
       const lose = P.prizes.find((p: Json) => !p.isWin);
       patch.losePrize = lose ? lose.position : -1;
     }

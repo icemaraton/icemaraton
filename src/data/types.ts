@@ -17,7 +17,8 @@ export interface Challenge { id: string; title: string; desc: string; votes: num
 export interface UpNext { n: number; title: string; round: number; pct: string; when: string }
 export interface Completed { title: string; when: string; clip: string | null }
 /** [short label on the wheel, full prize name, label colour] */
-export type Prize = [short: string, full: string, color: string, sponsor?: string | null];
+/** raffle: for a ticket slice, what its raffle gives (raffles.prize), shown in brackets in the wheel's prize list. */
+export type Prize = [short: string, full: string, color: string, sponsor?: string | null, raffle?: string | null];
 export interface Win { user: string; prize: string; ago: string; sponsor?: string | null }
 /**
  * Milestone Maraton: unlocked when the donation total (€) reaches threshold.
