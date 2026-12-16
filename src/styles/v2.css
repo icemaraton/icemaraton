@@ -702,7 +702,8 @@ html.booting #page { visibility: hidden; }
 .rf-state.on { background: #1A2E44; color: #8FE4FF; }
 .rf-state.won { background: #E6C46A; color: #1A1404; }
 .rf-prize { margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: clamp(26px, 2.4cqi, 34px); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
-.rf-by { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #E6C46A; }
+.rf-by { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #8C97A8; }
+.rf-by b { color: #E6C46A; }
 .rf-big { margin: 18px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .rf-big strong { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 56px; line-height: 0.9; color: var(--ice); font-variant-numeric: tabular-nums; }
 .rf-card.main .rf-big strong { color: #E6C46A; }
@@ -735,8 +736,11 @@ html.booting #page { visibility: hidden; }
   .rf-big strong { font-size: 48px; }
 }
 
-/* ASUS ROG: «ROG» in the brand's red where the sponsor is written as text (owner, 16 Dec 2026); 5.1:1 on the panels. */
-.rog { color: #FF2A3D; }
+/* Sponsor names in their logo colours (owner, 16 Dec 2026), sampled from each brand's site: ROG logo #F51928 (4.8:1 on
+   the cards), Baseus logo #FFE601, HyperX logo #C8202F (3.5:1: below 4.5:1, kept exact at the owner's request). */
+.b-rog { color: #F51928; }
+.b-baseus { color: #FFE601; }
+.b-hyperx { color: #C8202F; }
 
 /* Bingo prize name linking to the product page (owner, 16 Dec 2026); 44 px tall to tap. */
 .prize-link { display: inline-block; margin: -12px 0; padding: 12px 0; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }

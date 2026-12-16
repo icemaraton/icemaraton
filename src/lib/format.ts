@@ -76,6 +76,10 @@ export function safeUrl(u: string | null | undefined): string | null {
   return /^https?:\/\/[^\s]/i.test(s) && !/[\u0000-\u001f]/.test(s) ? s : null;
 }
 
-/** «ROG» and «HyperX» in red wherever a sponsor or prize is written as text (owner, 16 Dec 2026). Takes escaped text. */
-export const brandRed = (escaped: string): string =>
-  escaped.replace(/\bROG\b/g, '<span class="rog">ROG</span>').replace(/\bHyperX\b/gi, (m) => `<span class="rog">${m}</span>`);
+/** Sponsor names in their logo colour where written as text (owner, 16 Dec 2026): «ASUS ROG» / «ROG» red, «Baseus»
+ *  yellow, «HyperX» red; colours sampled from each brand's own site (.b-rog, .b-baseus, .b-hyperx). Takes escaped text. */
+export const brandColor = (escaped: string): string =>
+  escaped
+    .replace(/\b(?:ASUS )?ROG\b/g, (m) => `<span class="b-rog">${m}</span>`)
+    .replace(/\bBaseus\b/gi, (m) => `<span class="b-baseus">${m}</span>`)
+    .replace(/\bHyperX\b/gi, (m) => `<span class="b-hyperx">${m}</span>`);

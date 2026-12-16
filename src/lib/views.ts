@@ -6,7 +6,7 @@
 // come from Twitch and the backend.
 
 import type { Vals } from './derive';
-import { brandRed, safeUrl } from './format';
+import { brandColor, safeUrl } from './format';
 import { badgeDefs, badgeIcons, PRISM, rankColors, tierColors } from '../data/content';
 
 export function esc(v: unknown): string {
@@ -26,8 +26,8 @@ const CHECK =
 
 /** The bingo prize (a link to the product when set) and «· de la …» (gold) under the card; a region so ROG / HyperX can be red. */
 function bingoPrize(v: Vals): string {
-  const name = brandRed(esc(v.bingoPrizeName));
-  return `${v.bingoPrizeUrl ? `<a class="prize-link" href="${esc(v.bingoPrizeUrl)}">${name}</a>` : name}${v.bingoPrizeBy ? ` <span style="color: #E6C46A">${brandRed(esc(v.bingoPrizeBy))}</span>` : ''}`;
+  const name = brandColor(esc(v.bingoPrizeName));
+  return `${v.bingoPrizeUrl ? `<a class="prize-link" href="${esc(v.bingoPrizeUrl)}">${name}</a>` : name}${v.bingoPrizeBy ? ` <span style="color: #E6C46A">${brandColor(esc(v.bingoPrizeBy))}</span>` : ''}`;
 }
 
 function ticker(v: Vals): string {
@@ -195,7 +195,7 @@ function recentWins(v: Vals): string {
   return v.recentWins
     .map(
       (w) => `<li style="display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1A2230">
-<span style="flex: 1 1 auto; min-width: 0"><strong style="color: #F2F5FA">${esc(w.user)}</strong> <span style="color: #8C97A8">a câștigat</span> ${esc(w.prize)}${w.sponsor ? ` <span style="color: #8C97A8">de la</span> <strong style="color: var(--ice)">${brandRed(esc(w.sponsor))}</strong>` : ''}</span>
+<span style="flex: 1 1 auto; min-width: 0"><strong style="color: #F2F5FA">${esc(w.user)}</strong> <span style="color: #8C97A8">a câștigat</span> ${esc(w.prize)}${w.sponsor ? ` <span style="color: #8C97A8">de la</span> <strong style="color: var(--ice)">${brandColor(esc(w.sponsor))}</strong>` : ''}</span>
 <span style="flex: none; color: #7D8899">${esc(w.ago)}</span>
 </li>`,
     )
