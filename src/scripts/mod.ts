@@ -1246,6 +1246,7 @@ function spFormHtml(x: any): string {
     <h3 class="h3s">Link</h3>
     <div class="sp-grid">
       ${field('sp_url', 'Linkul unde vrea sponsorul vizitatorii', v('url'), 'placeholder="https://…" inputmode="url"')}
+      ${field('sp_cta', 'Text sub logo (ex: Vezi oferta)', v('cta'), 'maxlength="40"')}
       <div class="sp-f sp-wide">${check('sp_utm', 'Etichete UTM la link', x.utm !== false)}</div>
     </div>
     <h3 class="h3s">Pe stream</h3>
@@ -1316,7 +1317,7 @@ function spPayload(id: string) {
   const checked = (k: string) => (document.getElementById(k) as HTMLInputElement | null)?.checked ?? false;
   return {
     id: id || null, tier: val('sp_tier'), name: val('sp_name'), role: val('sp_role'), logo: val('sp_logo'),
-    url: val('sp_url'), utm: checked('sp_utm'), overlayLine: val('sp_overlay_line'), talkingPoints: val('sp_talk'),
+    url: val('sp_url'), cta: val('sp_cta'), utm: checked('sp_utm'), overlayLine: val('sp_overlay_line'), talkingPoints: val('sp_talk'),
     site: checked('sp_site'), overlay: checked('sp_overlay'), from: fromLocal(val('sp_from')), until: fromLocal(val('sp_until')),
     contactName: val('sp_contact_name'), contactEmail: val('sp_contact_email'), contactPhone: val('sp_contact_phone'), notes: val('sp_notes'),
   };

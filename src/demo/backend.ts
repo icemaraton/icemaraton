@@ -1277,7 +1277,7 @@ export class DemoBackend {
       const when = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
       Object.assign(row, {
         tier, name: clip(p.name, 60), logo_url: url(p.logo), role: clip(p.role, 40), description: clip(p.description, 280), url: url(p.url),
-        cta: clip(p.cta, 30), utm: p.utm !== false, code: clip(p.code, 30)?.toUpperCase() ?? null, code_note: clip(p.codeNote, 80),
+        cta: clip(p.cta, 40), utm: p.utm !== false, code: clip(p.code, 30)?.toUpperCase() ?? null, code_note: clip(p.codeNote, 80),
         offer_until: when(p.offerUntil), overlay_line: clip(p.overlayLine, 90), talking_points: clip(p.talkingPoints, 600), socials,
         show_site: p.site !== false, show_overlay: p.overlay !== false, visible_from: when(p.from), visible_until: when(p.until),
         contact_name: clip(p.contactName, 80), contact_email: clip(p.contactEmail, 120), contact_phone: clip(p.contactPhone, 40), notes: clip(p.notes, 1000),
@@ -1305,7 +1305,7 @@ export class DemoBackend {
     const link = (u: string | null, utm: boolean) => (!u || !utm || /[?&]utm_source=/i.test(u) || u.startsWith('/') ? u : `${u}${u.includes('?') ? '&' : '?'}utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton`);
     const t = (v: string | null) => (v ? Date.parse(v) : null);
     return this.sortedSponsors(s).map((x) => ({
-      id: x.id, tier: x.tier, name: x.name, logo: x.logo_url, role: x.role, url: link(x.url, x.utm), overlayLine: x.overlay_line,
+      id: x.id, tier: x.tier, name: x.name, logo: x.logo_url, role: x.role, url: link(x.url, x.utm), cta: x.cta, overlayLine: x.overlay_line,
       site: x.show_site, overlay: x.show_overlay, from: t(x.visible_from), until: t(x.visible_until),
     }));
   }

@@ -294,7 +294,7 @@ export class Live {
     if (has('sponsors')) {
       patch.sponsors = Array.isArray(P.sponsors) ? P.sponsors.map((s: Json) => ({
         id: Number(s.id), tier: s.tier === 'supporter' ? 'supporter' : 'partner', name: String(s.name ?? ''),
-        logo: safeUrl(s.logo), role: s.role ?? null, url: safeUrl(s.url), overlayLine: s.overlayLine ?? null,
+        logo: safeUrl(s.logo), role: s.role ?? null, url: safeUrl(s.url), cta: s.cta ?? null, overlayLine: s.overlayLine ?? null,
         site: s.site !== false, overlay: s.overlay !== false, from: ms(s.from), until: ms(s.until),
       })) : null;
     }

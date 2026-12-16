@@ -89,6 +89,8 @@ export interface Sponsor {
   logo: string | null;
   role: string | null;
   url: string | null;
+  /** Line under the logo on the wall, e.g. «Vezi oferta ASUS ROG» (owner, 16 Dec 2026). */
+  cta?: string | null;
   overlayLine: string | null;
   site: boolean;
   overlay: boolean;
