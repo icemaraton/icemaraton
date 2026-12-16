@@ -1390,6 +1390,8 @@ function rewardState(r: Raffle): string {
   const who = `<strong>${fmtInt(n)}</strong> ${n === 1 ? 'intrare' : 'intrări'}${t ? ` · <strong>${fmtInt(t)}</strong> ${t === 1 ? 'bilet' : 'bilete'} din roată` : ''}`;
   if (r.entries_closed_at) return `<p style="margin:10px 0 0"><span class="pill off">Înscrieri închise</span> ${who}${r.on_twitch ? ' · recompensa se scoate de pe Twitch…' : ' · recompensa nu mai e pe Twitch'}</p>`;
   if (r.points_cost == null) return `<p style="margin:10px 0 0"><span class="pill warn">Fără cost</span> Scrie punctele și salvează: apoi intră pe Twitch. ${who}</p>`;
+  // Points raffles go on Twitch when the marathon starts (migration 20270101160000).
+  if (S.timer?.status === 'upcoming' && !r.on_twitch && !r.reward_error) return `<p style="margin:10px 0 0"><span class="pill white">De la start</span> Intră pe Twitch când pornește maratonul. ${who}</p>`;
   if (r.on_twitch) return `<p style="margin:10px 0 0"><span class="pill ok">Pe Twitch</span> recompensa costă ${fmtInt(r.points_cost ?? 0)} puncte · ${who}</p>`;
   if (r.reward_error) return `<p class="callout bad" style="margin:10px 0 0">${esc(REWARD_ERRORS[r.reward_error] ?? `Twitch a refuzat (${r.reward_error}).`)}</p>`;
   return `<p style="margin:10px 0 0"><span class="pill warn">Se pune pe Twitch…</span> ${who}</p>`;
