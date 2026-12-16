@@ -7,10 +7,11 @@
 // screen. Also fills the «Tombola Legendelor» line under Top viewers.
 
 import { site } from '../data/site';
-import { fmtInt, brandColor } from '../lib/format';
+import { fmtInt, brandColor, prizeLinks, type PrizeLink } from '../lib/format';
 
 interface Raffle {
   id: number; prize: string; sponsor: string | null; pinned: string | null; rule: string; cost: number | null;
+  links?: PrizeLink[];
   open: boolean; atStart: boolean; wheel: boolean; external: boolean; winners: string[]; people: number; chances: number;
 }
 interface Mine { id: number; tw: number; wheel: number; ext: number; leg?: number; cats?: string[]; can: boolean; won: boolean }
@@ -115,7 +116,7 @@ function card(r: Raffle): string {
   const winners = r.winners.length ? `<p class="rf-win">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: <b>${r.winners.map(esc).join(', ')}</b></p>` : '';
   return `<article class="rf-card${r.pinned === 'main' ? ' main' : ''}${total ? ' in' : ''}" aria-labelledby="rf-p${r.id}">
     <div class="rf-head">${state(r)}</div>
-    <h4 id="rf-p${r.id}" class="rf-prize">${esc(r.prize)}</h4>
+    <h4 id="rf-p${r.id}" class="rf-prize">${prizeLinks(r.prize, r.links)}</h4>
     ${r.sponsor ? `<p class="rf-by">de la <b>${brandColor(esc(r.sponsor))}</b></p>` : ''}
     ${me}
     ${list ? `<ul class="rf-ways${loggedIn ? '' : ' plain'}" aria-label="${loggedIn ? 'Șansele tale' : 'Cum intri'}">${list}</ul>` : ''}
@@ -130,7 +131,7 @@ function legendLine() {
   if (!el) return;
   const r = raffles.find((x) => x.rule === 'legends');
   el.hidden = !r;
-  if (r) el.innerHTML = `<span class="lg-r-tag">Tombola Legendelor</span> <span class="lg-r-prize">${brandColor(esc(r.prize))}</span> <a class="rf-link lg-r-link" href="#tombole">Șansele tale</a>`;
+  if (r) el.innerHTML = `<span class="lg-r-tag">Tombola Legendelor</span> <span class="lg-r-prize">${prizeLinks(r.prize, r.links, brandColor)}</span> <a class="rf-link lg-r-link" href="#tombole">Șansele tale</a>`;
 }
 
 function render() {

@@ -755,3 +755,9 @@ html.booting #page { visibility: hidden; }
 .lg-r-prize { font-weight: 700; color: #F2F5FA; }
 .lg-r-link { margin-left: auto; }
 .lg-r-link::after { content: ' ↓'; }
+
+/* Product names linked inside a prize (raffles.links): the text keeps its colour, a thin underline and an ice ↗. */
+.in-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.in-link::after { content: ' ↗'; font-size: 0.8em; color: var(--ice); }
+.in-link:hover { text-decoration-color: var(--ice); }
+.in-link:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }

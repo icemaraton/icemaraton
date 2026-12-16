@@ -95,6 +95,8 @@ const errors: Record<string, string> = {
   sponsor_name: 'Sponsorul are nevoie de un nume.',
   sponsor_gone: 'Sponsorul nu mai există.',
   bad_url: 'Linkul începe cu https://',
+  bad_link_text: 'Textul linkului trebuie să fie în premiu.',
+  bad_links: 'Cel mult 6 linkuri.',
   bad_tier: 'Nivel necunoscut.',
   bad_sponsor: 'O dată nu e validă.',
   test_running: 'Un test merge deja.',
@@ -282,7 +284,7 @@ const toLocal = (iso: string | null) => {
 // ---- State ----
 interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string }
 interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null; edited?: string | null }
-interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
+interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; links?: { t: string; u: string }[]; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number; tickets?: number;
   on_stream?: boolean; ended_at?: string | null;
@@ -1586,6 +1588,11 @@ function tombolaHtml(): string {
         <button class="btn-ghost" data-act="raffleSave" data-id="${r.id}">Salvează</button>
       </div>
       ${raffleTicks(`rf${r.id}`, r)}
+      <div class="fgrid" style="margin-top:8px">
+        <label class="inline" style="flex:1 1 420px">Linkuri <span class="lbl-note">· pe rând: <strong>text din premiu | https://…</strong></span>
+          <textarea class="field" id="rf${r.id}Links" rows="${Math.max(2, (r.links ?? []).length)}" placeholder="Căști X | https://…" style="display:block;width:100%;margin-top:6px">${esc((r.links ?? []).map((l) => `${l.t} | ${l.u}`).join('\n'))}</textarea></label>
+        <button class="btn-ghost" data-act="raffleLinks" data-id="${r.id}">Salvează linkurile</button>
+      </div>
       <p class="hint" style="margin:8px 0 0">${esc(ruleLabel(r.rule, r.min_hours))}${raffleTickNote(r)} · pot câștiga acum <strong>${fmtInt(r.pool)}</strong>${(r.chances ?? r.pool) > r.pool ? ` (${count(r.chances!, 'șansă', 'șanse')})` : ''}${r.created_by ? ` · adăugată de ${esc(r.created_by)}` : ''}</p>
       ${r.rule === 'points' ? rewardState(r) : r.rule === 'discord' ? discordState(r) : ''}
       ${raffleManualHtml(r)}
@@ -2446,6 +2453,14 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     const rule = val('rfRule');
     if (!val('rfPrize').trim()) return say('Scrie premiul.', true);
     return call('mod_raffle_save', { p_id: null, p_prize: val('rfPrize'), p_sponsor: val('rfSponsor'), p_rule: rule, p_min_hours: rule === 'hours' ? Number(val('rfHours')) || null : null, ...raffleTickArgs('rf') }, 'Tombola a fost adăugată.').then((x: unknown) => { void syncRewards(); return x; });
+  },
+  raffleLinks: (el) => {
+    const id = Number(el.dataset.id);
+    const links = val(`rf${id}Links`).split('\n').map((x) => x.trim()).filter(Boolean).map((x) => {
+      const k = x.lastIndexOf('|');
+      return k < 0 ? { t: x, u: '' } : { t: x.slice(0, k).trim(), u: x.slice(k + 1).trim() };
+    });
+    return call('mod_raffle_links', { p_id: id, p_links: links }, 'Salvat.');
   },
   raffleSave: (el) => {
     const id = el.dataset.id!, rule = val(`rf${id}Rule`);

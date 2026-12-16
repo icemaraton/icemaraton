@@ -83,3 +83,24 @@ export const brandColor = (escaped: string): string =>
     .replace(/\b(?:ASUS )?ROG\b/g, (m) => `<span class="b-rog">${m}</span>`)
     .replace(/\bBaseus\b/gi, (m) => `<span class="b-baseus">${m}</span>`)
     .replace(/\bHyperX\b/gi, (m) => `<span class="b-hyperx">${m}</span>`);
+
+export interface PrizeLink { t: string; u: string }
+/** A prize with some of its words as links (raffles.links, migration 20270101240000): each link covers the first
+ *  place its words appear. `fmt` formats the plain text (e.g. brandColor after escaping). */
+export function prizeLinks(prize: string, links: PrizeLink[] | null | undefined, fmt: (escaped: string) => string = (x) => x): string {
+  const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const spans: { at: number; end: number; u: string }[] = [];
+  for (const l of links ?? []) {
+    const u = safeUrl(l.u);
+    const at = l.t ? prize.indexOf(l.t) : -1;
+    if (!u || at < 0 || spans.some((x) => at < x.end && at + l.t.length > x.at)) continue;
+    spans.push({ at, end: at + l.t.length, u });
+  }
+  spans.sort((a, b) => a.at - b.at);
+  let out = '', i = 0;
+  for (const x of spans) {
+    out += fmt(esc(prize.slice(i, x.at))) + `<a class="in-link" href="${esc(x.u)}">${fmt(esc(prize.slice(x.at, x.end)))}</a>`;
+    i = x.end;
+  }
+  return out + fmt(esc(prize.slice(i)));
+}

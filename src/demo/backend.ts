@@ -49,6 +49,8 @@ const won = (s: { prizes: DemoPrize[] }, x: DemoSpin) => x.label !== undefined
   : { win: s.prizes[x.prize]?.win ?? '', sponsor: s.prizes[x.prize]?.sponsor ?? null, isWin: !!s.prizes[x.prize]?.isWin };
 interface DemoRaffle {
   id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; minHours: number | null; by: string; at: number;
+  /** Prize links (migration 20270101240000): words of the prize → page. */
+  links?: { t: string; u: string }[];
   /** Fixed raffle (migration 20270101140000): 'main' = the big one; neither can be deleted. */
   pinned?: 'main' | 'fixed' | null;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
@@ -691,7 +693,7 @@ export class DemoBackend {
   rafflesFor(s: DemoState) {
     const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null);
     return [...(s.raffles ?? [])].sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.id - a.id).map((r) => ({
-      id: r.id, pinned: r.pinned ?? null, prize: r.prize, sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
+      id: r.id, pinned: r.pinned ?? null, prize: r.prize, links: r.links ?? [], sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
       include_mods: !!r.includeMods, allow_past_winners: r.allowPast !== false, allow_repeat: !!r.allowRepeat,
       discord_channel: r.channel ?? null, discord_guild: null, discord_error: null, discord_read_at: r.rule === 'discord' ? iso(Date.now() - 4000) : null,
       posts: r.rule === 'discord' ? [...(r.posts ?? [])].sort((a, b) => Number(a.status !== 'pending') - Number(b.status !== 'pending') || b.at - a.at)
@@ -1410,6 +1412,18 @@ export class DemoBackend {
       case 'mod_bingo_replay': return this.bingoReplay();
       case 'mod_bingo_draw': return this.bingoDraw();
       case 'mod_raffles': return this.rafflesFor(this.load());
+      case 'mod_raffle_links': return this.mutate((s) => {
+        const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (!r) return fail('no_raffle');
+        if (r.ended) fail('raffle_ended');
+        const list = (Array.isArray(a.p_links) ? a.p_links : []) as { t?: string; u?: string }[];
+        if (list.length > 6) fail('bad_links');
+        r.links = list.map((l) => ({ t: String(l.t ?? '').trim(), u: String(l.u ?? '').trim() })).filter((l) => l.t || l.u).map((l) => {
+          if (!l.t || !r.prize.includes(l.t)) fail('bad_link_text');
+          if (!/^https?:\/\/\S+$/i.test(l.u)) fail('bad_url');
+          return l;
+        });
+      });
       case 'mod_raffle_count': return this.raffleCanWin(this.load(), { ...raffleRule(a.p_rule, a.p_min_hours), includeMods: !!a.p_include_mods, allowPast: a.p_allow_past !== false }).length;
       case 'mod_raffle_save': return this.raffleSave(a.p_id == null ? null : Number(a.p_id), String(a.p_prize ?? ''), a.p_sponsor ?? null, a.p_rule, a.p_min_hours,
         { includeMods: !!a.p_include_mods, allowPast: a.p_allow_past !== false, allowRepeat: !!a.p_allow_repeat }, a.p_points_cost, a.p_discord_channel);
@@ -1478,7 +1492,7 @@ export class DemoBackend {
           .map((r) => {
             const people = this.rpc('mod_raffle_people', { p_id: r.id }) as { total: number }[];
             return {
-              id: r.id, prize: r.prize, sponsor: r.sponsor, pinned: r.pinned ?? null, rule: r.rule, cost: r.pointsCost ?? null,
+              id: r.id, prize: r.prize, links: r.links ?? [], sponsor: r.sponsor, pinned: r.pinned ?? null, rule: r.rule, cost: r.pointsCost ?? null,
               open: !r.entriesClosed, atStart: r.rule === 'points' && s.timer.status === 'upcoming',
               wheel: s.prizes.some((p) => p.raffle === r.id && Number(p.weight) > 0), external: r.pinned === 'main' || (r.pinned !== 'fixed' && !!(r.manual ?? []).length),
               winners: r.draws.map((d) => d.name), people: people.length, chances: people.reduce((t, p) => t + p.total, 0),
