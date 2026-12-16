@@ -28,6 +28,7 @@ export function describe(e: EventLike): string {
     case 'gift': return n === 1 ? 'a dăruit un sub' : `a dăruit ${count(n, 'sub', 'subs')}`;
     case 'bits': return count(n, 'bit', 'biți');
     case 'donation': return `donație ${amount(n)} ${!e.currency || e.currency === 'EUR' ? '€' : e.currency === 'RON' ? 'lei' : e.currency}`;
+    case 'wheel': return 'la roată';  // a wheel time slice, added by itself (migration 20270101270000)
     default: return 'timp adăugat';
   }
 }
