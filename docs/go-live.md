@@ -61,7 +61,9 @@ Secrets go only into the dashboards below, never into chat or the repo.
    20 Dec, so regular chatters already have a month count at the start.
    The same reconnect also asks for `clips:edit`: «Făcută» on /mod then
    clips the moment on Twitch by itself.
-7. **Daily check-in (channel points):** Twitch dashboard → Viewer Rewards →
+7. **Daily check-in (channel points): not needed since 16 Dec 2026** (owner: the streak is automatic,
+   30 minutes in chat = a day; the site no longer mentions a check-in). If such a reward already exists it
+   still counts, so it can stay or be deleted. Old steps, for reference: Twitch dashboard → Viewer Rewards →
    Channel Points → Manage Rewards → Add New Custom Reward:
    - Title: `Check-in ICEMARATON`. Any title containing "check-in" works.
    - Cost: something small, e.g. 100.

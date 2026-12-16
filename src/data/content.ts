@@ -123,7 +123,7 @@ export const badgeDefs: { id: string; label: string; tier: BadgeTier; icon: keyo
   { id: 'og', label: 'Ziua 1 OG', tier: 'bronze', icon: 'star', how: 'În chat pe 20 decembrie.' },
   { id: 'h10', label: '10 ore', tier: 'bronze', icon: 'clock', how: '10 ore în chat.' },
   { id: 'night', label: 'Tura de noapte', tier: 'silver', icon: 'moon', how: 'O oră în chat între 00:00 și 06:00.' },
-  { id: 'streak7', label: 'Serie de 7 zile', tier: 'gold', icon: 'bolt', how: '7 zile la rând, min. 30 min în chat sau check-in.' },
+  { id: 'streak7', label: 'Serie de 7 zile', tier: 'gold', icon: 'bolt', how: '7 zile la rând, min. 30 min în chat.' },
   { id: 'h50', label: '50 de ore', tier: 'plat', icon: 'clock', how: '50 de ore în chat.' },
   { id: 'h100', label: '100 de ore', tier: 'prism', icon: 'clock', how: '100 de ore în chat.' },
 ];

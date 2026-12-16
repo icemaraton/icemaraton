@@ -694,7 +694,6 @@ const hmRo = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('ro
 const CHECK: { key: string; label: string; card?: string; auto?: () => boolean }[] = [
   { key: 'mods', label: 'Cei 3 moderatori sunt adăugați', card: 'moderatori' },
   { key: 'streamer', label: 'Streamerul a reconectat contul', card: 'cronometru', auto: () => !!S.status?.broadcaster_connected && !!S.chat?.canWrite && !!S.health?.resubs?.canRead },
-  { key: 'reward', label: 'Recompensa «Check-in ICEMARATON» pe Twitch' },
   { key: 'obs', label: 'Overlay-ul așezat în OBS și testat', card: 'overlay-piese' },
   { key: 'schedule', label: 'Start și final verificate', card: 'cronometru' },
   { key: 'start', label: 'Pornirea: automată sau manuală', card: 'cronometru', auto: () => !!S.auto?.autoStart },
