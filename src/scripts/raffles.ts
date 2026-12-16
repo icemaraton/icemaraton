@@ -4,7 +4,7 @@
 // where they came from (channel points or Discord, wheel tickets, outside list), and their share of the draw.
 // Public totals: public.raffle_lists (cached 15 s, migrations 20270101180000/190000); own entries:
 // public.my_raffles(). Loads when «Joacă» or «Comunitatea» comes near the screen, then every 20 s while one is on
-// screen. Also fills the «Tombola Legendelor» line under the Legende panels.
+// screen. Also fills the «Tombola Legendelor» line under Top viewers.
 
 import { site } from '../data/site';
 import { fmtInt, brandRed } from '../lib/format';
@@ -124,7 +124,7 @@ function card(r: Raffle): string {
   </article>`;
 }
 
-/** The line under the Legende panels: which prize the tops play for. */
+/** The line under Top viewers: which prize the Legende tops and Top viewers play for. */
 function legendLine() {
   const el = document.querySelector<HTMLElement>('[data-legend-raffle]');
   if (!el) return;
