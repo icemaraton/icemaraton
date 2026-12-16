@@ -44,7 +44,10 @@ export const READ_CHAT_SCOPES = ['user:read:chat', 'user:bot', 'channel:bot'];
 // No clips:edit: clips are never made automatically (owner, 25 Nov 2026); people paste the link.
 // channel:manage:redemptions: Tombole with channel points (the site creates/deletes each raffle's reward
 // and gives points back for extra or late redemptions; _shared/raffle.ts).
-export const SCOPES = ['channel:read:subscriptions', 'bits:read', 'moderator:read:chatters', 'channel:read:redemptions', 'channel:manage:redemptions', CHAT_SCOPE, ...READ_CHAT_SCOPES];
+// moderator:manage:banned_users: the wheel's «Self timeout» slice times the viewer out for 10 minutes (wheel-timeout,
+// migration 20270101280000). Older connections lack it until the streamer reconnects once.
+export const BAN_SCOPE = 'moderator:manage:banned_users';
+export const SCOPES = ['channel:read:subscriptions', 'bits:read', 'moderator:read:chatters', 'channel:read:redemptions', 'channel:manage:redemptions', CHAT_SCOPE, ...READ_CHAT_SCOPES, BAN_SCOPE];
 
 export async function getConfig(db: Db): Promise<Config> {
   const { data, error } = await db.rpc('twitch_config');

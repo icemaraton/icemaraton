@@ -338,7 +338,7 @@ let S: {
   smallDonation: number;
   linesDraft: Partial<Record<LineGroup, string>> | null;
   /** Twitch-chat echo: the switch, and whether Iceman's token may write in chat (null = not available yet). */
-  chat: { on: boolean; canWrite: boolean; connected: boolean; lastAt: string | null } | null;
+  chat: { on: boolean; canWrite: boolean; canTimeout?: boolean; connected: boolean; lastAt: string | null } | null;
   /** Which menu group is open (acum, activitati, premii, sponsori, setari, streamer). */
   page: string;
   /** mod_autopilot(): auto start, vote autopilot, the plan, Discord alerts, the shared checklist. */
@@ -695,7 +695,7 @@ const hmRo = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('ro
 /** The preparation checklist (shared between moderators; some items the site checks by itself). */
 const CHECK: { key: string; label: string; card?: string; auto?: () => boolean }[] = [
   { key: 'mods', label: 'Cei 3 moderatori sunt adăugați', card: 'moderatori' },
-  { key: 'streamer', label: 'Streamerul a reconectat contul', card: 'cronometru', auto: () => !!S.status?.broadcaster_connected && !!S.chat?.canWrite && !!S.health?.resubs?.canRead },
+  { key: 'streamer', label: 'Streamerul a reconectat contul', card: 'cronometru', auto: () => !!S.status?.broadcaster_connected && !!S.chat?.canWrite && !!S.chat?.canTimeout && !!S.health?.resubs?.canRead },
   { key: 'obs', label: 'Overlay-ul așezat în OBS și testat', card: 'overlay-piese' },
   { key: 'schedule', label: 'Start și final verificate', card: 'cronometru' },
   { key: 'start', label: 'Pornirea: automată sau manuală', card: 'cronometru', auto: () => !!S.auto?.autoStart },
