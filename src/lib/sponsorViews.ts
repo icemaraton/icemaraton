@@ -40,8 +40,7 @@ export function partnerWallHtml(list: Sponsor[]): string {
   return `<div class="pw-grid">
     ${pSlots.map((p) => p ? `<a class="pw-tile ptile" href="${href(p)}"${track(p)}>
         ${p.logo ? `<span class="pw-logo"><img src="${esc(p.logo)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="max-width: 80%; max-height: 44px; object-fit: contain" /></span>` : '<span class="pw-logo pw-empty">LOGO</span>'}
-        <span class="pw-meta"><strong>${esc(p.name)}</strong><span>${esc(p.role ?? '')}</span></span>
-        ${p.cta ? `<span class="pw-cta">${brandColor(esc(p.cta))}</span>` : ''}
+        ${p.cta ? `<span class="pw-cta">${brandColor(esc(p.cta))}</span>` : `<span class="pw-meta"><strong>${esc(p.name)}</strong><span>${esc(p.role ?? '')}</span></span>`}
       </a>` : `<span class="pw-tile ptile"><span class="pw-logo pw-empty">LOGO</span><span class="pw-meta"><strong>Sponsor</strong><span></span></span></span>`).join('')}
   </div>
   ${supporters.length ? `<p class="pw-sub">Parteneri</p>

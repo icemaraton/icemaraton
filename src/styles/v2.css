@@ -191,8 +191,9 @@
 .pw-empty { border: 1px dashed #2A3445; font-size: 12px; color: #7D8899; }
 .pw-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 14px; }
 .pw-meta span { color: #8C97A8; }
-/* «Vezi oferta …» under each Sponsor logo (sponsors.cta, owner 16 Dec 2026); brand name in its logo colour. */
-.pw-cta { margin-top: auto; font-size: 14px; font-weight: 700; color: var(--ice); }
+/* «Vezi oferta …» under each Sponsor logo in place of the name (sponsors.cta, owner 16 Dec 2026): white, the brand
+   name in its logo colour. */
+.pw-cta { margin-top: auto; font-size: 14px; font-weight: 700; color: #F2F5FA; }
 .pw-cta::after { content: ' ↗'; }
 .pw-tile:hover .pw-cta, .pw-tile:focus-visible .pw-cta { text-decoration: underline; text-underline-offset: 3px; }
 .pw-sub { margin: 16px 0 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #AEB8C7; }
