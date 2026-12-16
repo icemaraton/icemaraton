@@ -152,6 +152,12 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       /* The big raffle (pinned 'main'): gold, the only gold raffle on /mod. */
       .rf-item.rf-main { box-shadow: inset 4px 0 0 #F2C14E; background: rgba(242, 193, 78, .06); padding-left: 16px; padding-right: 12px; }
       .rf-ext > summary { color: #F2C14E; }
+      .rf-people { padding: 0 16px; }
+      .rf-ppl { margin: 10px 0 4px; max-height: 420px; overflow: auto; }
+      .rf-ppl li { gap: 8px; }
+      .rf-ppl .rf-tot { min-width: 2.5ch; text-align: right; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 22px; }
+      .rf-ppl .btn-s { min-width: 44px; }
+      .h4s { margin: 14px 0 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--tx2); }
       .rf-chan { display: flex; align-items: flex-end; gap: 6px; position: relative; }
       .rf-chan .sr-only { left: 0; top: 0; }
       /* Discord raffles: posts to approve */

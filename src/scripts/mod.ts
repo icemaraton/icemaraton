@@ -1387,7 +1387,7 @@ const REWARD_ERRORS: Record<string, string> = {
 /** Points raffles: what's on Twitch right now. */
 function rewardState(r: Raffle): string {
   const n = r.entries ?? 0, t = r.tickets ?? 0;
-  const who = `<strong>${fmtInt(n)}</strong> ${n === 1 ? 'înscris' : 'înscriși'}${t ? ` · <strong>${fmtInt(t)}</strong> ${t === 1 ? 'bilet' : 'bilete'} din roată` : ''}`;
+  const who = `<strong>${fmtInt(n)}</strong> ${n === 1 ? 'intrare' : 'intrări'}${t ? ` · <strong>${fmtInt(t)}</strong> ${t === 1 ? 'bilet' : 'bilete'} din roată` : ''}`;
   if (r.entries_closed_at) return `<p style="margin:10px 0 0"><span class="pill off">Înscrieri închise</span> ${who}${r.on_twitch ? ' · recompensa se scoate de pe Twitch…' : ' · recompensa nu mai e pe Twitch'}</p>`;
   if (r.points_cost == null) return `<p style="margin:10px 0 0"><span class="pill warn">Fără cost</span> Scrie punctele și salvează: apoi intră pe Twitch. ${who}</p>`;
   if (r.on_twitch) return `<p style="margin:10px 0 0"><span class="pill ok">Pe Twitch</span> recompensa costă ${fmtInt(r.points_cost ?? 0)} puncte · ${who}</p>`;
@@ -1446,7 +1446,77 @@ function parseManual(text: string): { rows: { name: string; n: number }[] } | { 
   }
   return { rows };
 }
+// ---- Each person's chances on a points/Discord raffle (owner, 16 Dec 2026): a viewer can enter with channel
+// points several times and also get chances from the outside list and wheel tickets. Loaded when the panel
+// opens (mod_raffle_people) and again whenever the raffle's counts change.
+interface Person { key: string; name: string; login: string; tw: number; wheel: number; ext: number; rows: number[]; total: number }
+const people = new Map<number, { sig: string; list: Person[] }>();
+const peopleQ = new Map<number, string>();
+const peopleBusy = new Set<number>();
+const peopleSig = (r: Raffle) => `${r.entries ?? 0}|${r.tickets ?? 0}|${(r.manual ?? []).reduce((t, m) => t + m.n, 0)}|${(r.manual ?? []).length}|${r.draws.length}`;
+async function loadPeople(id: number) {
+  const r = S.raffles.find((x) => x.id === id);
+  if (!r || peopleBusy.has(id)) return;
+  peopleBusy.add(id);
+  const sig = peopleSig(r);
+  try {
+    const data = demoApi ? demoApi.rpc('mod_raffle_people', { p_id: id }) : (await (db as any).rpc('mod_raffle_people', { p_id: id })).data;
+    people.set(id, { sig, list: (data ?? []) as Person[] });
+  } finally { peopleBusy.delete(id); }
+  const ul = document.getElementById(`rf${id}People`);
+  if (ul) { ul.innerHTML = peopleRows(r); boldQuotes(ul); }
+  const n = document.getElementById(`rf${id}PeopleN`);
+  if (n) n.textContent = count(people.get(id)!.list.length, 'persoană', 'persoane');
+}
+function peopleRows(r: Raffle): string {
+  const got = people.get(r.id);
+  if (!got) return '<li class="muted">Se încarcă…</li>';
+  const drawn = r.draws.length > 0 || !!r.ended_at;
+  const q = (peopleQ.get(r.id) ?? '').trim().toLowerCase();
+  const src = r.rule === 'discord' ? 'Discord' : 'puncte';
+  const hit = q ? got.list.filter((p) => p.name.toLowerCase().includes(q) || p.login.toLowerCase().includes(q)) : got.list;
+  const exact = q && got.list.some((p) => p.name.toLowerCase() === q || p.login.toLowerCase() === q);
+  const typed = (peopleQ.get(r.id) ?? '').trim();
+  const add = q && !exact && !drawn && typed.length <= 40
+    ? `<li><span class="grow">Nou: <strong>${esc(typed)}</strong></span><button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(typed)}" aria-label="O șansă pentru ${esc(typed)}">+1</button></li>` : '';
+  const rows = hit.slice(0, 100).map((p) => {
+    const parts = [p.tw ? `${src} ${p.tw}` : '', p.wheel ? `roată ${p.wheel}` : '', p.ext ? `extern ${p.ext}` : ''].filter(Boolean).join(' · ');
+    return `<li><span class="grow"><strong>${esc(p.name)}</strong><br><span class="muted">${parts}</span></span>
+      <strong class="rf-tot" title="Șanse">${fmtInt(p.total)}</strong>
+      ${drawn ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
+      <button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(p.login || p.name)}" aria-label="O șansă externă în plus pentru ${esc(p.name)}">+1</button>`}</li>`;
+  }).join('');
+  const more = hit.length > 100 ? `<li class="muted">și încă ${fmtInt(hit.length - 100)}: caută numele</li>` : '';
+  return rows + more + add || `<li class="muted">${q ? 'Nimeni.' : 'Nimeni încă.'}</li>`;
+}
+function peopleHtml(r: Raffle): string {
+  const drawn = r.draws.length > 0;
+  const open = manualOpen.has(r.id) || (r.pinned === 'main' && !manualShut.has(r.id));
+  const got = people.get(r.id);
+  if (open && (!got || got.sig !== peopleSig(r))) queueMicrotask(() => void loadPeople(r.id));
+  const total = (r.entries ?? 0) + (r.tickets ?? 0) + (r.manual ?? []).reduce((t, m) => t + m.n, 0);
+  return `<details class="more${r.pinned === 'main' ? ' rf-ext' : ''}" data-manual="${r.id}"${open ? ' open' : ''} style="margin-top:12px">
+    <summary>Înscrieri · ${count(total, 'șansă', 'șanse')}</summary>
+    <div class="rf-people">
+      <div class="row" style="margin-top:12px">
+        <label class="inline" style="flex:1 1 240px">Caută${drawn ? '' : ' sau adaugă'} un nume <span class="lbl-note">· <span id="rf${r.id}PeopleN">${got ? count(got.list.length, 'persoană', 'persoane') : ''}</span></span>
+          <input class="field" type="search" id="rf${r.id}Q" data-people="${r.id}" maxlength="40" autocomplete="off" value="${esc(peopleQ.get(r.id) ?? '')}"></label>
+      </div>
+      <ul class="list rf-ppl" id="rf${r.id}People">${peopleRows(r)}</ul>
+      ${drawn ? '' : `<h4 class="h4s">Listă externă</h4>
+      <label class="inline" style="display:block">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
+        <textarea class="field" id="rf${r.id}Manual" rows="3" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
+      <div class="row">
+        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
+        <button class="btn-ghost" data-act="manualAdd" data-id="${r.id}">Adaugă</button>
+        ${(r.manual ?? []).length ? `<button class="btn-ghost btn-danger" data-act="manualDel" data-id="${r.id}">Scoate toate externe</button>` : ''}
+      </div>`}
+      <div style="height:14px"></div>
+    </div>
+  </details>`;
+}
 function raffleManualHtml(r: Raffle): string {
+  if (r.rule === 'points' || r.rule === 'discord') return peopleHtml(r);
   const list = r.manual ?? [];
   const drawn = r.draws.length > 0;
   if (drawn && !list.length) return '';
@@ -1473,6 +1543,8 @@ document.addEventListener('toggle', (e) => {
   if (!(d instanceof HTMLDetailsElement) || !d.dataset.manual) return;
   const id = Number(d.dataset.manual);
   if (d.open) { manualOpen.add(id); manualShut.delete(id); } else { manualOpen.delete(id); manualShut.add(id); }
+  const r = S.raffles.find((x) => x.id === id);
+  if (d.open && r && (r.rule === 'points' || r.rule === 'discord') && people.get(id)?.sig !== peopleSig(r)) void loadPeople(id);
 }, true);
 function tombolaHtml(): string {
   const P = S.rafflePreview;
@@ -1740,7 +1812,7 @@ async function raffleCount() {
   const out = () => {
     const el = document.getElementById('rfCount');
     if (!el || S.rafflePreview?.key !== key) return;
-    el.innerHTML = rule === 'points' ? 'O intrare de persoană.' : rule === 'discord' ? 'O postare de persoană: o imagine și un text. O aprobați voi.'
+    el.innerHTML = rule === 'points' ? 'Oricâte intrări: fiecare e o șansă.' : rule === 'discord' ? 'O postare de persoană: o imagine și un text. O aprobați voi.'
       : S.rafflePreview.n === null ? 'Pe listă acum: —' : `Pe listă acum: <strong>${fmtInt(S.rafflePreview.n)}</strong>`;
   };
   if (S.rafflePreview?.key === key) return out();
@@ -2365,6 +2437,18 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     const id = el.dataset.id!, rule = val(`rf${id}Rule`);
     return call('mod_raffle_save', { p_id: Number(id), p_prize: val(`rf${id}Prize`), p_sponsor: val(`rf${id}Sponsor`), p_rule: rule, p_min_hours: rule === 'hours' ? Number(val(`rf${id}Hours`)) || null : null, ...raffleTickArgs(`rf${id}`) }, 'Tombola a fost salvată.').then((x: unknown) => { void syncRewards(); return x; });
   },
+  pplPlus: (el) => {
+    const id = Number(el.dataset.id), name = el.dataset.name ?? '';
+    manualOpen.add(id);
+    peopleQ.delete(id);
+    return call('mod_raffle_manual_step', { p_id: id, p_name: name, p_row: null, p_delta: 1 }, `+1 șansă: ${name}.`);
+  },
+  pplMinus: (el) => {
+    const id = Number(el.dataset.id);
+    if (!el.dataset.row) return;
+    manualOpen.add(id);
+    return call('mod_raffle_manual_step', { p_id: id, p_name: null, p_row: Number(el.dataset.row), p_delta: -1 }, '−1 șansă.');
+  },
   manualAdd: (el) => {
     const id = Number(el.dataset.id);
     const p = parseManual((document.getElementById(`rf${id}Manual`) as HTMLTextAreaElement | null)?.value ?? '');
@@ -2591,6 +2675,13 @@ document.addEventListener('change', (e) => {
 // Milestone edits are kept while typing, so a live refresh doesn't wipe them.
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.dataset.people !== undefined) {
+    const id = Number(el.dataset.people), r = S.raffles.find((x) => x.id === id);
+    peopleQ.set(id, el.value);
+    const ul = document.getElementById(`rf${id}People`);
+    if (r && ul) { ul.innerHTML = peopleRows(r); boldQuotes(ul); }
+    return;
+  }
   if (el.dataset.bingoLabel !== undefined) { editBingo()[Number(el.dataset.bingoLabel)].label = el.value; return; }
   if (el.dataset.wheel !== undefined) {
     const row = editWheel()[Number(el.dataset.i)] as any;

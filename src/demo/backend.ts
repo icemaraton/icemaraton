@@ -1440,6 +1440,36 @@ export class DemoBackend {
         if (list.reduce((t, m) => t + m.n, 0) > 20000) fail('manual_too_many');
         return rows.reduce((t, x) => t + Number(x.n ?? 1), 0);
       });
+      case 'mod_raffle_people': {
+        const r = (this.load().raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (!r) return [];
+        const m = new Map<string, { key: string; name: string; login: string; tw: number; wheel: number; ext: number; rows: number[]; total: number }>();
+        const get = (n: string) => { const k = n.toLowerCase(); let p = m.get(k); if (!p) m.set(k, p = { key: k, name: n, login: n, tw: 0, wheel: 0, ext: 0, rows: [], total: 0 }); return p; };
+        const entries = r.rule === 'discord' ? (r.posts ?? []).filter((p) => p.status === 'approved').map((p) => p.name) : (r.entries ?? []);
+        for (const n of entries) get(n).tw++;
+        for (const n of r.tickets ?? []) get(n).wheel++;
+        for (const x of [...(r.manual ?? [])].sort((p, q) => q.id - p.id)) { const p = get(x.name); p.ext += x.n; p.rows.push(x.id); }
+        return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
+      }
+      case 'mod_raffle_manual_step': return this.mutate((s) => {
+        const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (!r) return fail('no_raffle');
+        if (r.ended) fail('raffle_ended');
+        if (r.draws.length) fail('raffle_drawn');
+        const list = (r.manual ??= []);
+        if (Number(a.p_delta) === 1) {
+          const name = String(a.p_name ?? '').trim();
+          if (!name || name.length > 40) fail('bad_manual');
+          const row = [...list].reverse().find((x) => x.name.toLowerCase() === name.toLowerCase() && !x.source && x.n < 1000);
+          if (row) row.n++;
+          else list.push({ id: 1 + Math.max(0, ...(s.raffles ?? []).flatMap((x) => (x.manual ?? []).map((y) => y.id))), name, n: 1, source: null, by: this.asMod ? 'modi' : 'icemanlucky', at: Date.now() });
+          if (list.reduce((t, x) => t + x.n, 0) > 20000) fail('manual_too_many');
+        } else if (Number(a.p_delta) === -1) {
+          const row = list.find((x) => x.id === Number(a.p_row));
+          if (!row) return fail('not_found');
+          if (row.n <= 1) r.manual = list.filter((x) => x !== row); else row.n--;
+        } else fail('bad_manual');
+      });
       case 'mod_raffle_manual_del': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');

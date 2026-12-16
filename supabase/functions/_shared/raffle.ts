@@ -13,7 +13,7 @@ const title = (prize: string) => {
   const t = `Tombolă: ${prize.trim()}`;
   return t.length > 45 ? `${t.slice(0, 44).trimEnd()}…` : t;
 };
-const PROMPT = 'O intrare de persoană. Câștigătorul se trage pe stream.';
+const PROMPT = 'Fiecare intrare e o șansă în plus. Câștigătorul se trage pe stream.';
 
 export async function raffleSync(db: Db): Promise<{ created: number; deleted: number; errors: string[] }> {
   const { data: plan, error } = await db.rpc('raffle_reward_plan');
@@ -68,7 +68,8 @@ export async function raffleSync(db: Db): Promise<{ created: number; deleted: nu
   return { created: out.created.filter((x) => x.reward).length, deleted: out.deleted.length + out.trashed.length, errors };
 }
 
-/** A redemption of a raffle reward: FULFILLED when it entered, CANCELED (points back) otherwise. */
+/** A redemption of a raffle reward: FULFILLED when it entered (every redemption is one more chance, migration
+ *  20270101150000), CANCELED (points back) when entries are closed or «Mod test» is on. */
 export async function raffleRedemption(db: Db, e: Record<string, any>): Promise<void> {
   const rewardId: string | undefined = e.reward?.id;
   if (!rewardId) return;
