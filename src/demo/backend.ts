@@ -1430,6 +1430,7 @@ export class DemoBackend {
         if (!r) return fail('no_raffle');
         if (r.ended) fail('raffle_ended');
         if (r.draws.length) fail('raffle_drawn');
+        if (r.pinned === 'fixed') fail('raffle_no_external');
         const rows = Array.isArray(a.p_rows) ? a.p_rows as { name?: unknown; n?: unknown }[] : [];
         const src = String(a.p_source ?? '').trim() || null;
         if (!rows.length || rows.length > 2000 || (src && src.length > 40)
@@ -1456,6 +1457,7 @@ export class DemoBackend {
         if (!r) return fail('no_raffle');
         if (r.ended) fail('raffle_ended');
         if (r.draws.length) fail('raffle_drawn');
+        if (r.pinned === 'fixed') fail('raffle_no_external');
         const list = (r.manual ??= []);
         if (Number(a.p_delta) === 1) {
           const name = String(a.p_name ?? '').trim();

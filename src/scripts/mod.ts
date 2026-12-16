@@ -76,6 +76,7 @@ const errors: Record<string, string> = {
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
   raffle_fixed: 'Tombola e fixă: nu se poate șterge.',
+  raffle_no_external: 'Tombola nu are listă externă.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
   need_2_16: 'Roata are între 2 și 16 felii.',
   bad_prizes: 'Fiecare felie: text pe roată (max 16) și premiul.',
@@ -1474,18 +1475,19 @@ function peopleRows(r: Raffle): string {
   const got = people.get(r.id);
   if (!got) return '<li class="muted">Se încarcă…</li>';
   const drawn = r.draws.length > 0 || !!r.ended_at;
+  const ext = r.pinned !== 'fixed';   // the bundles: points + wheel tickets only (owner, 16 Dec 2026)
   const q = (peopleQ.get(r.id) ?? '').trim().toLowerCase();
   const src = r.rule === 'discord' ? 'Discord' : 'puncte';
   const hit = q ? got.list.filter((p) => p.name.toLowerCase().includes(q) || p.login.toLowerCase().includes(q)) : got.list;
   const exact = q && got.list.some((p) => p.name.toLowerCase() === q || p.login.toLowerCase() === q);
   const typed = (peopleQ.get(r.id) ?? '').trim();
-  const add = q && !exact && !drawn && typed.length <= 40
+  const add = q && !exact && !drawn && ext && typed.length <= 40
     ? `<li><span class="grow">Nou: <strong>${esc(typed)}</strong></span><button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(typed)}" aria-label="O șansă pentru ${esc(typed)}">+1</button></li>` : '';
   const rows = hit.slice(0, 100).map((p) => {
     const parts = [p.tw ? `${src} ${p.tw}` : '', p.wheel ? `roată ${p.wheel}` : '', p.ext ? `extern ${p.ext}` : ''].filter(Boolean).join(' · ');
     return `<li><span class="grow"><strong>${esc(p.name)}</strong><br><span class="muted">${parts}</span></span>
       <strong class="rf-tot" title="Șanse">${fmtInt(p.total)}</strong>
-      ${drawn ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
+      ${drawn || !ext ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
       <button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(p.login || p.name)}" aria-label="O șansă externă în plus pentru ${esc(p.name)}">+1</button>`}</li>`;
   }).join('');
   const more = hit.length > 100 ? `<li class="muted">și încă ${fmtInt(hit.length - 100)}: caută numele</li>` : '';
@@ -1493,7 +1495,8 @@ function peopleRows(r: Raffle): string {
 }
 function peopleHtml(r: Raffle): string {
   const drawn = r.draws.length > 0;
-  const open = manualOpen.has(r.id) || (r.pinned === 'main' && !manualShut.has(r.id));
+  const ext = r.pinned !== 'fixed';
+  const open = manualOpen.has(r.id) || (!!r.pinned && !manualShut.has(r.id));
   const got = people.get(r.id);
   if (open && (!got || got.sig !== peopleSig(r))) queueMicrotask(() => void loadPeople(r.id));
   const total = (r.entries ?? 0) + (r.tickets ?? 0) + (r.manual ?? []).reduce((t, m) => t + m.n, 0);
@@ -1501,11 +1504,11 @@ function peopleHtml(r: Raffle): string {
     <summary>Înscrieri · ${count(total, 'șansă', 'șanse')}</summary>
     <div class="rf-people">
       <div class="row" style="margin-top:12px">
-        <label class="inline" style="flex:1 1 240px">Caută${drawn ? '' : ' sau adaugă'} un nume <span class="lbl-note">· <span id="rf${r.id}PeopleN">${got ? count(got.list.length, 'persoană', 'persoane') : ''}</span></span>
+        <label class="inline" style="flex:1 1 240px">Caută${drawn || !ext ? '' : ' sau adaugă'} un nume <span class="lbl-note">· <span id="rf${r.id}PeopleN">${got ? count(got.list.length, 'persoană', 'persoane') : ''}</span></span>
           <input class="field" type="search" id="rf${r.id}Q" data-people="${r.id}" maxlength="40" autocomplete="off" value="${esc(peopleQ.get(r.id) ?? '')}"></label>
       </div>
       <ul class="list rf-ppl" id="rf${r.id}People">${peopleRows(r)}</ul>
-      ${drawn ? '' : `<h4 class="h4s">Listă externă</h4>
+      ${drawn || !ext ? '' : `<h4 class="h4s">Listă externă</h4>
       <label class="inline" style="display:block">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
         <textarea class="field" id="rf${r.id}Manual" rows="3" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
