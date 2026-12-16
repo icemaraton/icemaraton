@@ -1453,19 +1453,31 @@ export class DemoBackend {
         return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
       }
       case 'raffle_lists': {
-        // Public lists (migration 20270101180000): the same people and chances /mod shows, names only.
+        // Public totals (migrations 20270101180000/190000): people and chances, no names.
         const s = this.load();
         const rank = (r: DemoRaffle) => r.pinned === 'main' ? 0 : r.pinned === 'fixed' ? 1 : 2;
         const list = (s.raffles ?? []).filter((r) => !r.ended && (r.rule === 'points' || r.rule === 'discord' || r.pinned || (r.manual ?? []).length || (r.tickets ?? []).length))
           .sort((p, q) => rank(p) - rank(q) || p.id - q.id)
-          .map((r) => ({
-            id: r.id, prize: r.prize, sponsor: r.sponsor, pinned: r.pinned ?? null, rule: r.rule, cost: r.pointsCost ?? null,
-            open: !r.entriesClosed, atStart: r.rule === 'points' && s.timer.status === 'upcoming',
-            wheel: s.prizes.some((p) => p.raffle === r.id && Number(p.weight) > 0), external: r.pinned === 'main' || (r.pinned !== 'fixed' && !!(r.manual ?? []).length),
-            winners: r.draws.map((d) => d.name),
-            list: (this.rpc('mod_raffle_people', { p_id: r.id }) as { name: string; total: number }[]).map((p) => ({ n: p.name, c: p.total })),
-          }));
-        return { v: JSON.stringify(list).length + ':' + list.reduce((t, r) => t + r.list.length, 0), raffles: list };
+          .map((r) => {
+            const people = this.rpc('mod_raffle_people', { p_id: r.id }) as { total: number }[];
+            return {
+              id: r.id, prize: r.prize, sponsor: r.sponsor, pinned: r.pinned ?? null, rule: r.rule, cost: r.pointsCost ?? null,
+              open: !r.entriesClosed, atStart: r.rule === 'points' && s.timer.status === 'upcoming',
+              wheel: s.prizes.some((p) => p.raffle === r.id && Number(p.weight) > 0), external: r.pinned === 'main' || (r.pinned !== 'fixed' && !!(r.manual ?? []).length),
+              winners: r.draws.map((d) => d.name), people: people.length, chances: people.reduce((t, p) => t + p.total, 0),
+            };
+          });
+        return { v: JSON.stringify(list), raffles: list };
+      }
+      case 'my_raffles': {
+        // The demo viewer's own entries per raffle (public.my_raffles).
+        const s = this.load();
+        if (s.viewer.state === 'out') return [];
+        const me = s.viewer.name.toLowerCase();
+        return (s.raffles ?? []).filter((r) => !r.ended).map((r) => {
+          const p = (this.rpc('mod_raffle_people', { p_id: r.id }) as { key: string; tw: number; wheel: number; ext: number }[]).find((x) => x.key === me);
+          return { id: r.id, tw: p?.tw ?? 0, wheel: p?.wheel ?? 0, ext: p?.ext ?? 0, can: true, won: r.draws.some((d) => d.name.toLowerCase() === me) };
+        });
       }
       case 'mod_raffle_manual_step': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));

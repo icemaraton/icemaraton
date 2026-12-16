@@ -1,155 +1,135 @@
-// Public raffle lists in «Joacă» → Tombole (owner, 16 Dec 2026: «so each viewer can see exactly that they are
-// registered and not call rigged raffle»). One tab per raffle that has its own list; each person with their
-// chances, exactly the rows the draw picks from (public.raffle_lists, migration 20270101180000, cached 15 s).
-// Loads when «Joacă» comes near the screen, then every 20 s while it is visible and the tab is in front;
-// the server answers with only the version when nothing changed. A logged-in viewer sees their own line.
+// «Joacă» → Tombole, per viewer (owner, 16 Dec 2026: «for each individual, where they have entries and how many…
+// we hide others»). One card per raffle with its own list: prize, sponsor, state, the ways in, and totals
+// (people, chances; no names). A viewer logged in with Twitch sees their own chances on each card, split by
+// where they came from (channel points or Discord, wheel tickets, outside list), and their share of the draw.
+// Public totals: public.raffle_lists (cached 15 s, migrations 20270101180000/190000); own entries:
+// public.my_raffles(). Loads when «Joacă» comes near the screen, then every 20 s while it is on screen.
 
 import { site } from '../data/site';
 import { fmtInt } from '../lib/format';
 
-interface Row { n: string; c: number }
 interface Raffle {
   id: number; prize: string; sponsor: string | null; pinned: string | null; rule: string; cost: number | null;
-  open: boolean; atStart: boolean; wheel: boolean; external: boolean; winners: string[]; list: Row[];
+  open: boolean; atStart: boolean; wheel: boolean; external: boolean; winners: string[]; people: number; chances: number;
 }
+interface Mine { id: number; tw: number; wheel: number; ext: number; can: boolean; won: boolean }
 
 const panel = document.getElementById('tombole');
 const box = panel?.querySelector<HTMLElement>('[data-raffles]');
 const demo = new URLSearchParams(location.search).has('demo');
-const SHOWN = 300;
 
 let raffles: Raffle[] = [];
 let version: string | null = null;
-let selected: number | null = null;
-let query = '';
-let me: { name: string; login: string | null } | null = null;
+let mine = new Map<number, Mine>();
+let loggedIn = false;
 let visible = false;
 let timer: number | undefined;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const plural = (n: number, one: string, many: string) => `${fmtInt(n)} ${n === 1 ? one : many}`;
+const chances = (n: number) => (n === 1 ? 'șansă' : 'șanse');
+const pct = (a: number, b: number) => {
+  const p = (100 * a) / b;
+  return `${p >= 10 ? Math.round(p) : p.toFixed(p >= 1 ? 1 : 2).replace('.', ',')}%`;
+};
 
-async function fetchLists(): Promise<{ v: string; raffles?: Raffle[] } | null> {
-  if (demo) {
-    const { DemoBackend } = await import('../demo/backend');
-    return new DemoBackend().rpc('raffle_lists', {}) as { v: string; raffles: Raffle[] };
-  }
+/** The Supabase session token the page keeps in localStorage (the app's client refreshes it). */
+function token(): string | null {
   try {
-    const r = await fetch(`${site.supabase.url}/rest/v1/rpc/raffle_lists`, {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+    const s = key ? JSON.parse(localStorage.getItem(key) ?? 'null') : null;
+    return s?.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now()) ? s.access_token : null;
+  } catch { return null; }
+}
+
+async function rpc<T>(fn: string, args: Record<string, unknown>, auth: string | null = null): Promise<T | null> {
+  try {
+    const r = await fetch(`${site.supabase.url}/rest/v1/rpc/${fn}`, {
       method: 'POST',
-      headers: { apikey: site.supabase.publishableKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_v: version }),
+      headers: { apikey: site.supabase.publishableKey, 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
+      body: JSON.stringify(args),
     });
-    return r.ok ? await r.json() : null;
+    return r.ok ? ((await r.json()) as T) : null;
   } catch { return null; }
 }
 
 async function refresh() {
-  const got = await fetchLists();
-  if (!got) return;
-  if (got.raffles && got.v !== version) {
-    version = got.v;
-    raffles = got.raffles;
-    if (!raffles.some((r) => r.id === selected)) selected = raffles[0]?.id ?? null;
+  if (demo) {
+    const { DemoBackend } = await import('../demo/backend');
+    const d = new DemoBackend();
+    raffles = (d.rpc('raffle_lists', {}) as { raffles: Raffle[] }).raffles;
+    mine = new Map((loggedIn ? (d.rpc('my_raffles', {}) as Mine[]) : []).map((m) => [m.id, m]));
     render();
+    return;
   }
+  let changed = false;
+  const got = await rpc<{ v: string; raffles?: Raffle[] }>('raffle_lists', { p_v: version });
+  if (got?.raffles && got.v !== version) { version = got.v; raffles = got.raffles; changed = true; }
+  const t = loggedIn ? token() : null;
+  if (t) {
+    const m = await rpc<Mine[]>('my_raffles', {}, t);
+    if (m) {
+      const next = new Map(m.map((x) => [x.id, x]));
+      if (JSON.stringify([...next]) !== JSON.stringify([...mine])) { mine = next; changed = true; }
+    }
+  } else if (mine.size) { mine = new Map(); changed = true; }
+  if (changed) render();
 }
 
-function isMe(row: Row) {
-  if (!me) return false;
-  const n = row.n.toLowerCase();
-  return n === me.name.toLowerCase() || (!!me.login && n === me.login.toLowerCase());
+interface Way { label: string; n: number }
+function ways(r: Raffle, m: Mine | undefined): Way[] {
+  const w: Way[] = [];
+  if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
+  if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
+  if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
+  if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'Listă externă', n: m?.ext ?? 0 });
+  return w;
 }
 
 function state(r: Raffle): string {
-  if (r.winners.length) return `<span class="rf-state won">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: ${r.winners.map(esc).join(', ')}</span>`;
+  if (r.winners.length) return '<span class="rf-state won">Tras la sorți</span>';
   if (!r.open) return '<span class="rf-state">Înscrieri închise</span>';
   if (r.atStart) return '<span class="rf-state">De la start</span>';
   return '<span class="rf-state on">Înscrieri deschise</span>';
 }
 
-function ways(r: Raffle): string {
-  const w: string[] = [];
-  if (r.rule === 'points') w.push(`Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`);
-  if (r.rule === 'discord') w.push('Discord');
-  if (r.wheel) w.push('Roata');
-  if (r.external) w.push('Listă externă');
-  return w.map((x) => `<span class="rf-way">${esc(x)}</span>`).join('');
-}
-
-function listHtml(r: Raffle): string {
-  const q = query.trim().toLowerCase();
-  const hit = q ? r.list.filter((x) => x.n.toLowerCase().includes(q)) : r.list;
-  if (!hit.length) return `<p class="rf-empty">${q ? 'Niciun nume găsit.' : 'Nimeni încă.'}</p>`;
-  const rows = hit.slice(0, SHOWN).map((x) => `<li${isMe(x) ? ' class="me"' : ''}><span class="rf-n">${esc(x.n)}</span><span class="rf-c" aria-label="${plural(x.c, 'șansă', 'șanse')}">×${fmtInt(x.c)}</span></li>`).join('');
-  const more = hit.length > SHOWN ? `<p class="rf-empty">Încă ${fmtInt(hit.length - SHOWN)}. Caută-ți numele.</p>` : '';
-  return `<ol class="rf-names">${rows}</ol>${more}`;
-}
-
-function meHtml(r: Raffle): string {
-  if (!me) return '';
-  const mine = r.list.find(isMe);
-  return mine ? `<p class="rf-me">Ești pe listă cu <strong>${plural(mine.c, 'șansă', 'șanse')}</strong>.</p>`
-    : '<p class="rf-me off">Nu ești pe listă.</p>';
+function card(r: Raffle): string {
+  const m = loggedIn ? mine.get(r.id) : undefined;
+  const total = m ? m.tw + m.wheel + m.ext : 0;
+  const list = ways(r, m).map((w) => loggedIn
+    ? `<li${w.n ? ' class="has"' : ''}><span>${esc(w.label)}</span><b>${fmtInt(w.n)}</b></li>`
+    : `<li><span>${esc(w.label)}</span></li>`).join('');
+  let me = '';
+  if (loggedIn) {
+    if (m?.won) me = '<p class="rf-big won"><strong>Ai câștigat</strong></p>';
+    else if (total && m && !m.can) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span></p><p class="rf-note">Nu poți câștiga la tombola asta.</p>`;
+    else if (total) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span>${r.chances ? `<em>${pct(total, r.chances)} din tragere</em>` : ''}</p>`;
+    else me = '<p class="rf-big zero"><strong>0</strong><span>șanse</span></p>';
+  }
+  const winners = r.winners.length ? `<p class="rf-win">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: <b>${r.winners.map(esc).join(', ')}</b></p>` : '';
+  return `<article class="rf-card${r.pinned === 'main' ? ' main' : ''}${total ? ' in' : ''}" aria-labelledby="rf-p${r.id}">
+    <div class="rf-head">${state(r)}</div>
+    <h4 id="rf-p${r.id}" class="rf-prize">${esc(r.prize)}</h4>
+    ${r.sponsor ? `<p class="rf-by">de la ${esc(r.sponsor)}</p>` : ''}
+    ${me}
+    ${list ? `<ul class="rf-ways${loggedIn ? '' : ' plain'}" aria-label="${loggedIn ? 'Șansele tale' : 'Cum intri'}">${list}</ul>` : ''}
+    ${winners}
+    <p class="rf-tot"><span>${fmtInt(r.people)} ${r.people === 1 ? 'înscris' : 'înscriși'}</span><span>${fmtInt(r.chances)} ${chances(r.chances)} în total</span></p>
+  </article>`;
 }
 
 function render() {
   if (!panel || !box) return;
   panel.hidden = raffles.length === 0;
-  const r = raffles.find((x) => x.id === selected);
-  if (!r) { box.innerHTML = ''; return; }
-  const chances = r.list.reduce((t, x) => t + x.c, 0);
-  const tabs = raffles.length > 1 ? `<div class="rf-tabs" role="tablist" aria-label="Tombole">${raffles.map((x) =>
-    `<button type="button" role="tab" class="rf-tab" data-rf="${x.id}" aria-selected="${x.id === r.id}" aria-controls="rf-body">${esc(x.prize)}</button>`).join('')}</div>` : '';
-  const had = document.activeElement?.id === 'rf-q';
-  box.innerHTML = `${tabs}
-    <div id="rf-body" class="rf-body" role="tabpanel">
-      <div class="rf-head">
-        <div class="rf-title">
-          <p class="rf-prize">${esc(r.prize)}</p>
-          ${r.sponsor ? `<p class="rf-by">de la ${esc(r.sponsor)}</p>` : ''}
-          <p class="rf-ways">${ways(r)}${state(r)}</p>
-        </div>
-        <div class="rf-stats">
-          <p><strong>${fmtInt(r.list.length)}</strong><span>${r.list.length === 1 ? 'înscris' : 'înscriși'}</span></p>
-          <p><strong>${fmtInt(chances)}</strong><span>${chances === 1 ? 'șansă' : 'șanse'}</span></p>
-        </div>
-      </div>
-      ${meHtml(r)}
-      <label class="sr-only" for="rf-q">Caută un nume</label>
-      <input id="rf-q" class="field rf-q" type="search" maxlength="40" autocomplete="off" placeholder="Caută-ți numele" value="${esc(query)}">
-      <div class="rf-list" data-rf-list>${listHtml(r)}</div>
-    </div>`;
-  if (had) { const q = document.getElementById('rf-q') as HTMLInputElement | null; q?.focus(); q?.setSelectionRange(query.length, query.length); }
+  const lead = loggedIn ? ''
+    : '<div class="rf-login"><p>Conectează-te ca să-ți vezi șansele.</p><button type="button" class="btn-twitch" data-action="login">Conectează-te cu Twitch</button></div>';
+  box.innerHTML = `${lead}<div class="rf-grid">${raffles.map(card).join('')}</div>`;
 }
 
 if (panel && box) {
-  box.addEventListener('click', (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-rf]');
-    if (!t) return;
-    selected = Number(t.dataset.rf);
-    query = '';
-    render();
-  });
-  box.addEventListener('keydown', (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-rf]');
-    if (!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
-    const i = raffles.findIndex((x) => x.id === selected);
-    const next = raffles[(i + (e.key === 'ArrowRight' ? 1 : raffles.length - 1)) % raffles.length];
-    selected = next.id; query = ''; render();
-    box.querySelector<HTMLElement>(`[data-rf="${next.id}"]`)?.focus();
-  });
-  box.addEventListener('input', (e) => {
-    const el = e.target as HTMLInputElement;
-    if (el.id !== 'rf-q') return;
-    query = el.value;
-    const r = raffles.find((x) => x.id === selected);
-    const list = box.querySelector<HTMLElement>('[data-rf-list]');
-    if (r && list) list.innerHTML = listHtml(r);
-  });
   window.addEventListener('ice:me', (e) => {
-    me = (e as CustomEvent).detail ?? null;
-    render();
+    const was = loggedIn;
+    loggedIn = !!(e as CustomEvent).detail;
+    if (was !== loggedIn) { mine = new Map(); render(); if (visible) void refresh(); }
   });
   const tick = () => {
     clearInterval(timer);
@@ -159,6 +139,6 @@ if (panel && box) {
     visible = entries.some((x) => x.isIntersecting);
     if (visible) void refresh();
     tick();
-  }, { rootMargin: '400px 0px' }).observe(panel.closest('section') ?? panel);   // the panel itself is hidden until there is a list
+  }, { rootMargin: '400px 0px' }).observe(panel.closest('section') ?? panel);   // the panel itself is hidden until there is a raffle
   document.addEventListener('visibilitychange', () => { if (visible && document.visibilityState === 'visible') void refresh(); tick(); });
 }
