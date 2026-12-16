@@ -737,3 +737,9 @@ html.booting #page { visibility: hidden; }
 
 /* ASUS ROG: «ROG» in the brand's red where the sponsor is written as text (owner, 16 Dec 2026); 5.1:1 on the panels. */
 .rog { color: #FF2A3D; }
+
+/* Bingo prize name linking to the product page (owner, 16 Dec 2026); 44 px tall to tap. */
+.prize-link { display: inline-block; margin: -12px 0; padding: 12px 0; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.prize-link::after { content: ' ↗'; font-size: 0.85em; color: var(--ice); }
+.prize-link:hover { color: var(--ice); }
+.prize-link:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }

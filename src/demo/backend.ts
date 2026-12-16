@@ -126,7 +126,7 @@ export interface DemoState {
   /** Prediction bingo: the viewer's pick plus simulated players' picks. */
   bingo: {
     /** undefined = a demo saved before opening existed: open. */
-    opensAt?: number | null; closesAt: number | null; prize: string; prizeSponsor?: string | null;
+    opensAt?: number | null; closesAt: number | null; prize: string; prizeSponsor?: string | null; prizeUrl?: string | null;
     items: { id: number; label: string; happened: boolean; rule?: Record<string, unknown> | null }[];
     pick: number[] | null;
     others: { user: string; items: number[] }[];
@@ -570,12 +570,15 @@ export class DemoBackend {
       const it = s.bingo.items.find((x) => x.id === id); if (it) it.happened = happened;
     });
   }
-  bingoSettings(opensAt: number | null, closesAt: number | null, prize: string, prizeSponsor: string | null = null) {
+  bingoSettings(opensAt: number | null, closesAt: number | null, prize: string, prizeSponsor: string | null = null, prizeUrl: string | null = null) {
     this.mutate((s) => {
       if ((opensAt !== bingoOpensAt(s) || closesAt !== s.bingo.closesAt) && bingoFinal(s)) fail('bingo_ticked');
       if (closesAt !== null && (opensAt === null || closesAt <= opensAt)) fail('bingo_bad_dates');
       s.bingo.opensAt = opensAt; s.bingo.closesAt = closesAt;
-      if (prize.trim()) s.bingo.prize = prize.trim(); s.bingo.prizeSponsor = prizeSponsor?.trim() || null; });
+      const u = prizeUrl?.trim() || null;
+      if (u && !/^https?:\/\/\S+$/i.test(u)) fail('bad_url');
+      if (prize.trim()) s.bingo.prize = prize.trim(); s.bingo.prizeSponsor = prizeSponsor?.trim() || null;
+      if (prizeUrl !== null) s.bingo.prizeUrl = u; });
   }
   bingoOpenNow() {
     this.mutate((s) => {
@@ -1205,7 +1208,7 @@ export class DemoBackend {
       // Sample counts (the real ones come from the badges part).
       badgeCounts: { og: 1240, h10: 2150, night: 386, streak7: 509, h50: 214, h100: 37 },
       bingo: {
-        opensAt: bingoOpensAt(s), closesAt: s.bingo.closesAt, prize: s.bingo.prize, prizeSponsor: s.bingo.prizeSponsor ?? null,
+        opensAt: bingoOpensAt(s), closesAt: s.bingo.closesAt, prize: s.bingo.prize, prizeSponsor: s.bingo.prizeSponsor ?? null, prizeUrl: s.bingo.prizeUrl ?? null,
         winners: [...s.bingo.draws].reverse().map((name, i) => ({ id: i + 1, name, at: Date.now() })),
         draw: s.bingo.drawShow ? { ...s.bingo.drawShow, entrants: [...s.bingo.drawShow.entrants] } : null,
         players: s.bingo.others.length + (s.bingo.pick ? 1 : 0),
@@ -1343,7 +1346,7 @@ export class DemoBackend {
       due: this.prizesDue(s),
       raffles: this.rafflesFor(s),
       bingo: {
-        opens_at: iso(bingoOpensAt(s)), closes_at: iso(s.bingo.closesAt), prize: s.bingo.prize, prize_sponsor: s.bingo.prizeSponsor ?? null,
+        opens_at: iso(bingoOpensAt(s)), closes_at: iso(s.bingo.closesAt), prize: s.bingo.prize, prize_sponsor: s.bingo.prizeSponsor ?? null, prize_url: s.bingo.prizeUrl ?? null,
         items: s.bingo.items.map((it) => ({ id: it.id, label: it.label, happened_at: it.happened ? 'yes' : null, auto_rule: it.rule ?? null })),
         status: {
           players: s.bingo.others.length + (s.bingo.pick ? 1 : 0),
@@ -1388,7 +1391,7 @@ export class DemoBackend {
       case 'mod_unfreeze': return this.unfreeze();
       case 'mod_bingo_set_items': return this.setBingoItems(a.p_items);
       case 'mod_bingo_tick': return this.bingoTick(Number(a.p_id), !!a.p_happened);
-      case 'mod_bingo_settings': return this.bingoSettings(ms(a.p_opens_at), ms(a.p_closes_at), String(a.p_prize ?? ''), a.p_prize_sponsor ?? null);
+      case 'mod_bingo_settings': return this.bingoSettings(ms(a.p_opens_at), ms(a.p_closes_at), String(a.p_prize ?? ''), a.p_prize_sponsor ?? null, a.p_prize_url ?? null);
       case 'mod_bingo_open': return this.bingoOpenNow();
       case 'mod_bingo_close': return this.bingoCloseNow();
       case 'mod_bingo_replay': return this.bingoReplay();

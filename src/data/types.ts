@@ -34,7 +34,7 @@ export interface Round { id: number; number: number; closesAt: number }
 export interface BingoItem { id: number; label: string; happened: boolean }
 /** Prediction bingo: open from opensAt (null = not yet) to closesAt (null = until a moderator closes it); all 5 happen → raffle. */
 export interface Bingo {
-  opensAt: number | null; closesAt: number | null; prize: string; prizeSponsor?: string | null; players: number; items: BingoItem[];
+  opensAt: number | null; closesAt: number | null; prize: string; prizeSponsor?: string | null; prizeUrl?: string | null; players: number; items: BingoItem[];
   /** Everyone drawn so far (public names), oldest first. */
   winners?: { id: number; name: string; at: number }[];
   /** The latest draw for the overlay reel: entries at the time, the winner, when to play it. */

@@ -260,7 +260,7 @@ export class Live {
         draw: g.draw ? { id: Number(g.draw.id), name: String(g.draw.name ?? ''), at: Date.parse(g.draw.at), shownAt: Date.parse(g.draw.shownAt),
           entrants: Array.isArray(g.draw.entrants) ? g.draw.entrants.map(String) : [], total: Number(g.draw.total) || 0,
           kind: g.draw.kind === 'tombola' ? 'tombola' : 'bingo', prize: g.draw.prize ?? undefined, sponsor: g.draw.sponsor ?? null } : null,
-        prize: g.prize ?? '', prizeSponsor: g.prizeSponsor ?? null, players: g.players ?? 0,
+        prize: g.prize ?? '', prizeSponsor: g.prizeSponsor ?? null, prizeUrl: g.prizeUrl ?? null, players: g.players ?? 0,
         items: (g.items ?? []).map((i: Json) => ({ id: i.id, label: i.label, happened: !!i.happened })),
       };
     }

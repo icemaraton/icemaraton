@@ -7,7 +7,7 @@ import { site } from '../data/site';
 import type { BoardTab, Loyalty, Mine, SiteData } from '../data/types';
 import { bingoLineDefs, bingoSide } from './bingo';
 import { WHEEL_NEED, wheelPeriod } from './wheel';
-import { ago, cleanTitle, count, dateRo, dayRo, duration, fmtInt, pad, timeRo } from './format';
+import { ago, cleanTitle, count, dateRo, dayRo, duration, fmtInt, pad, safeUrl, timeRo } from './format';
 
 /** Badges from chat presence (private.loyalty in the database). */
 export const badgeLabels: Record<string, string> = {
@@ -616,6 +616,7 @@ export function derive(s: State, d: SiteData) {
     bingo2, myLine, hasLine: myLine.length > 0, noLine: myLine.length === 0,
     lineName: lineIdx >= 0 ? `Linia ta · ${lineDefs[lineIdx].name}` : 'Linia ta',
     lineHits: `${lineHits} din ${myLine.length || lineLen}`, bingoSide: lineLen,
+    bingoPrizeUrl: B.prize && !B.prize.startsWith('[') ? safeUrl(B.prizeUrl) : null,
     bingoPrizeName: B.prize && !B.prize.startsWith('[') ? B.prize.charAt(0).toUpperCase() + B.prize.slice(1) : 'Se anunță în curând',
     // «· de la X», unless the prize already names X («Căști HyperX …» from HyperX).
     bingoPrizeBy: B.prizeSponsor && !(B.prize ?? '').toLowerCase().includes(B.prizeSponsor.toLowerCase()) ? `· de la ${B.prizeSponsor}` : '',

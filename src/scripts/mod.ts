@@ -319,7 +319,7 @@ let S: {
   overlayKey: string | null;
   report: any;
   bingo: {
-    opens_at: string | null; closes_at: string | null; prize: string; prize_sponsor?: string | null;
+    opens_at: string | null; closes_at: string | null; prize: string; prize_sponsor?: string | null; prize_url?: string | null;
     items: { id: number; label: string; happened_at: string | null; auto_rule?: { t: string; n?: number; eur?: number; h?: number } | null }[];
     status: { players: number; winners: { login: string }[]; draws: { login: string; drawn_at: string | null }[] };
   } | null;
@@ -496,7 +496,7 @@ async function load() {
     anyDb.rpc('public_state', { p_have: {} }), anyDb.rpc('mod_chat_status'),
     Promise.all([
       db.from('bingo_items').select('id, label, happened_at, auto_rule').order('position'),
-      db.from('bingo_settings').select('opens_at, closes_at, prize, prize_sponsor').eq('id', 1).maybeSingle(),
+      db.from('bingo_settings').select('opens_at, closes_at, prize, prize_sponsor, prize_url').eq('id', 1).maybeSingle(),
       db.rpc('mod_bingo_status'),
     ]),
   ]);
@@ -519,7 +519,7 @@ async function load() {
   S.report = report.data ?? null;
   S.goals = (goals.data ?? []) as typeof S.goals;
   S.bingo = {
-    opens_at: (bSet.data as any)?.opens_at ?? null, closes_at: bSet.data?.closes_at ?? null, prize: bSet.data?.prize ?? '', prize_sponsor: bSet.data?.prize_sponsor ?? null,
+    opens_at: (bSet.data as any)?.opens_at ?? null, closes_at: bSet.data?.closes_at ?? null, prize: bSet.data?.prize ?? '', prize_sponsor: bSet.data?.prize_sponsor ?? null, prize_url: (bSet.data as any)?.prize_url ?? null,
     items: (bItems.data ?? []) as any,
     status: (bStatus.data ?? { players: 0, winners: [], draws: [] }) as any,
   };
@@ -2044,6 +2044,7 @@ function render() {
         <label class="inline">Se închide la<input class="field" type="datetime-local" id="bingoClose" value="${toLocal(B.closes_at)}"></label>
         <label class="inline" style="flex:1 1 220px">Premiul<input class="field" id="bingoPrize" value="${esc(B.prize)}" maxlength="120"></label>
         <label class="inline" style="flex:1 1 180px">Premiul e de la<input class="field" id="bingoPrizeSponsor" value="${esc(B.prize_sponsor ?? '')}" maxlength="60" placeholder="opțional" autocomplete="off"></label>
+        <label class="inline" style="flex:1 1 260px">Link la premiu<input class="field" type="url" id="bingoPrizeUrl" value="${esc(B.prize_url ?? '')}" maxlength="500" placeholder="https://… (opțional)" autocomplete="off"></label>
         <button class="btn-ghost" data-act="bingoSettings">Salvează</button>
       </div>
     </section>`;
@@ -2290,7 +2291,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   unfreeze: () => ask('Dezgheți cronometrul acum?') && call('mod_unfreeze', {}, 'Dezghețat.'),
   bingoOpen: () => ask('Deschizi bingo?') && call('mod_bingo_open', {}, 'Bingo deschis.'),
   bingoClose: () => ask('Închizi alegerile?') && call('mod_bingo_close', {}, 'Închis. Poți bifa.'),
-  bingoSettings: () => call('mod_bingo_settings', { p_opens_at: fromLocal(val('bingoOpenAt')), p_closes_at: fromLocal(val('bingoClose')), p_prize: val('bingoPrize'), p_prize_sponsor: val('bingoPrizeSponsor') }, 'Salvat.'),
+  bingoSettings: () => call('mod_bingo_settings', { p_opens_at: fromLocal(val('bingoOpenAt')), p_closes_at: fromLocal(val('bingoClose')), p_prize: val('bingoPrize'), p_prize_sponsor: val('bingoPrizeSponsor'), p_prize_url: val('bingoPrizeUrl') }, 'Salvat.'),
   wheelSave: async () => {
     const list = wheelRows().map((p) => ({ short_label: p.short_label.trim(), full_label: p.full_label.trim(), sponsor: p.sponsor.trim(), is_win: p.is_win, weight: Number(p.weight) || 0, raffle_id: p.raffle ? Number(p.raffle) : null }));
     await call('mod_set_prizes', { p_prizes: list }, 'Salvat.');

@@ -24,9 +24,10 @@ const LOCK =
 const CHECK =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true" style="position: absolute; top: 8px; right: 8px"><path d="M4 12l5 5L20 6"></path></svg>';
 
-/** The bingo prize and «· de la …» (gold) under the card; a region so ROG / HyperX can be red. */
+/** The bingo prize (a link to the product when set) and «· de la …» (gold) under the card; a region so ROG / HyperX can be red. */
 function bingoPrize(v: Vals): string {
-  return `${brandRed(esc(v.bingoPrizeName))}${v.bingoPrizeBy ? ` <span style="color: #E6C46A">${brandRed(esc(v.bingoPrizeBy))}</span>` : ''}`;
+  const name = brandRed(esc(v.bingoPrizeName));
+  return `${v.bingoPrizeUrl ? `<a class="prize-link" href="${esc(v.bingoPrizeUrl)}">${name}</a>` : name}${v.bingoPrizeBy ? ` <span style="color: #E6C46A">${brandRed(esc(v.bingoPrizeBy))}</span>` : ''}`;
 }
 
 function ticker(v: Vals): string {
