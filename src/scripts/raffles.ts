@@ -81,7 +81,7 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
   if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
-  if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'Listă externă', n: m?.ext ?? 0 });
+  if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'elodoku.com', n: m?.ext ?? 0 });
   return w;
 }
 

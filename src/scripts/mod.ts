@@ -76,7 +76,7 @@ const errors: Record<string, string> = {
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
   raffle_fixed: 'Tombola e fixă: nu se poate șterge.',
-  raffle_no_external: 'Tombola nu are listă externă.',
+  raffle_no_external: 'Tombola nu ia înscrieri de pe elodoku.com.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
   need_2_16: 'Roata are între 2 și 16 felii.',
   bad_prizes: 'Fiecare felie: text pe roată (max 16) și premiul.',
@@ -1484,7 +1484,7 @@ function peopleRows(r: Raffle): string {
   const add = q && !exact && !drawn && ext && typed.length <= 40
     ? `<li><span class="grow">Nou: <strong>${esc(typed)}</strong></span><button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(typed)}" aria-label="O șansă pentru ${esc(typed)}">+1</button></li>` : '';
   const rows = hit.slice(0, 100).map((p) => {
-    const parts = [p.tw ? `${src} ${p.tw}` : '', p.wheel ? `roată ${p.wheel}` : '', p.ext ? `extern ${p.ext}` : ''].filter(Boolean).join(' · ');
+    const parts = [p.tw ? `${src} ${p.tw}` : '', p.wheel ? `roată ${p.wheel}` : '', p.ext ? `elodoku.com ${p.ext}` : ''].filter(Boolean).join(' · ');
     return `<li><span class="grow"><strong>${esc(p.name)}</strong><br><span class="muted">${parts}</span></span>
       <strong class="rf-tot" title="Șanse">${fmtInt(p.total)}</strong>
       ${drawn || !ext ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
@@ -1508,7 +1508,7 @@ function peopleHtml(r: Raffle): string {
           <input class="field" type="search" id="rf${r.id}Q" data-people="${r.id}" maxlength="40" autocomplete="off" value="${esc(peopleQ.get(r.id) ?? '')}"></label>
       </div>
       <ul class="list rf-ppl" id="rf${r.id}People">${peopleRows(r)}</ul>
-      ${drawn || !ext ? '' : `<h4 class="h4s">Listă externă</h4>
+      ${drawn || !ext ? '' : `<h4 class="h4s">elodoku.com</h4>
       <label class="inline" style="display:block">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
         <textarea class="field" id="rf${r.id}Manual" rows="3" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
@@ -1532,7 +1532,7 @@ function raffleManualHtml(r: Raffle): string {
       ${drawn ? '' : `<button class="btn-ghost btn-s" data-act="manualDel" data-id="${r.id}" data-row="${m.id}" aria-label="Scoate ${esc(m.name)}">Scoate</button>`}</li>`).join('');
   const open = manualOpen.has(r.id) || (r.pinned === 'main' && !manualShut.has(r.id));
   return `<details class="more${r.pinned === 'main' ? ' rf-ext' : ''}" data-manual="${r.id}"${open ? ' open' : ''} style="margin-top:12px">
-    <summary>Listă externă${list.length ? ` · ${count(names, 'nume', 'nume')} · ${count(total, 'șansă', 'șanse')}` : ''}</summary>
+    <summary>elodoku.com${list.length ? ` · ${count(names, 'nume', 'nume')} · ${count(total, 'șansă', 'șanse')}` : ''}</summary>
     ${drawn ? '' : `<label class="inline" style="display:block;margin-top:12px">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
       <textarea class="field" id="rf${r.id}Manual" rows="4" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
