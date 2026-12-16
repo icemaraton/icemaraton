@@ -1329,6 +1329,7 @@ export class DemoBackend {
       advent: s.advent ?? [],
       round: r ? { id: r.id, number: r.number, closes_at: iso(r.closesAt)!, winner_id: r.winnerId, items: r.items.map((x) => ({ challenge_id: x.challengeId, votes: x.votes, title: title(x.challengeId) })) } : null,
       pool: s.challenges.filter((c) => c.status === 'pool' && c.votable).map(toCh),
+      hidden: s.challenges.filter((c) => c.status === 'pool' && !c.votable).map(toCh),
       scheduled: s.challenges.filter((c) => c.status === 'scheduled').map(toCh),
       suggestions: s.suggestions.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, body: x.body, created_at: iso(x.at)!, viewers: { login: x.user, display_name: x.user } })),
       prizes: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: won(s, x).win, is_win: true } })),
@@ -1492,6 +1493,21 @@ export class DemoBackend {
         else if (act === 'replace') { const i = R.items.findIndex((x) => x.challengeId === old); drop(old); R.items.splice(i, 0, { challengeId: nid, votes: 0 }); ch(nid)!.status = 'in_round'; }
         else fail('bad_action');
       });
+      case 'mod_challenge_edit': {
+        const title = String(a.p_title ?? '').trim().slice(0, 140);
+        if (!title) fail('challenge_title');
+        if (!['ușor', 'mediu', 'greu'].includes(String(a.p_level))) fail('bad_level');
+        return this.mutate((s) => {
+          const c = s.challenges.find((x) => x.id === Number(a.p_id));
+          if (!c) fail('not_found');
+          if (!['pool', 'in_round', 'scheduled'].includes(c!.status)) fail('challenge_locked');
+          const votable = a.p_votable !== false;
+          if (votable !== c!.votable && c!.status !== 'pool') fail('challenge_locked');
+          if (s.challenges.some((x) => x.id !== c!.id && x.votable && x.title.trim().toLowerCase() === title.toLowerCase() && ['pool', 'in_round', 'scheduled'].includes(x.status))) fail('challenge_exists');
+          if (c!.how === c!.title) c!.how = title;
+          c!.title = title; c!.level = String(a.p_level); c!.votable = votable;
+        });
+      }
       case 'mod_challenge_add': {
         const title = String(a.p_title ?? '').trim().slice(0, 140);
         if (!title) fail('challenge_title');

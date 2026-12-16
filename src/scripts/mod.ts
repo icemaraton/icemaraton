@@ -88,6 +88,7 @@ const errors: Record<string, string> = {
   challenge_unavailable: 'Provocarea nu mai e liberă.',
   challenge_exists: 'Există deja.',
   challenge_title: 'Scrie textul provocării.',
+  challenge_locked: 'Provocarea e deja în joc sau făcută.',
   not_in_round: 'Provocarea nu mai e în rundă.',
   sponsor_name: 'Sponsorul are nevoie de un nume.',
   sponsor_gone: 'Sponsorul nu mai există.',
@@ -287,7 +288,7 @@ interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all
   posts?: DiscordPost[] | null; posts_pending?: number;
   chances?: number; manual?: { id: number; name: string; n: number; source: string | null; by: string | null; at: string }[];
   draws: { id: number; login: string; drawn_at: string; drawn_by: string | null; given_at: string | null; total: number | null }[] }
-interface Challenge { id: number; title: string; level: string; category: string; status: string; scheduled_for: string | null }
+interface Challenge { id: number; title: string; level: string; category: string; status: string; scheduled_for: string | null; votable?: boolean }
 let S: {
   me: { login: string; is_moderator: boolean; is_subscriber?: boolean } | null;
   status: { broadcaster_login: string; broadcaster_connected: boolean; connect_url: string } | null;
@@ -295,6 +296,8 @@ let S: {
   stats: Record<string, any> | null;
   round: { id: number; number: number; closes_at: string; winner_id: number | null; items: { challenge_id: number; votes: number; title: string }[] } | null;
   pool: Challenge[];
+  /** Free challenges taken out of the vote (Provocările → Scoase din vot). */
+  hidden: Challenge[];
   scheduled: Challenge[];
   suggestions: { id: number; body: string; created_at: string; viewers: { login: string; display_name: string } | null }[];
   /** «Premii de dat»: every win not handed out yet (wheel, bingo, raffle) and the last ones handed out. */
@@ -353,7 +356,7 @@ let S: {
   rSwap: number | null;
   /** The level picked for a round opened by hand (null = the auto round's level). */
   voteLevel: string | null;
-} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], overlayKey: null, report: null };
+} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], overlayKey: null, report: null };
 /** Bingo phase (as private.bingo_phase): moderators open and close it; no ticks until the close (owner, 24 Nov). */
 const bingoPhase = (): 'soon' | 'open' | 'closed' => {
   const B = S.bingo;
@@ -476,7 +479,7 @@ async function load() {
     db.from('timer').select('*').eq('id', 1).maybeSingle(),
     db.from('stats').select('*').eq('id', 1).maybeSingle(),
     db.from('vote_rounds').select('id, number, closes_at, winner_id, round_challenges(challenge_id, votes, position, challenges(title))').order('number', { ascending: false }).limit(1),
-    db.from('challenges').select('id, title, level, category, status, scheduled_for').eq('status', 'pool').eq('votable', true).order('id'),
+    db.from('challenges').select('id, title, level, category, status, scheduled_for, votable').eq('status', 'pool').order('id'),
     db.from('challenges').select('id, title, level, category, status, scheduled_for').eq('status', 'scheduled').order('id'),
     db.from('suggestions').select('id, body, created_at, viewers(login, display_name)').eq('status', 'pending').order('created_at'),
     anyDb.rpc('mod_prizes_due'),
@@ -527,7 +530,8 @@ async function load() {
     items: [...r.round_challenges].sort((a: any, b: any) => a.position - b.position)
       .map((x: any) => ({ challenge_id: x.challenge_id, votes: x.votes, title: x.challenges?.title ?? '' })),
   } : null;
-  S.pool = (pool.data ?? []) as Challenge[];
+  S.pool = ((pool.data ?? []) as Challenge[]).filter((c) => c.votable);
+  S.hidden = ((pool.data ?? []) as Challenge[]).filter((c) => !c.votable);
   S.scheduled = (scheduled.data ?? []) as Challenge[];
   S.suggestions = (suggestions.data ?? []) as any;
   S.due = (due.data as typeof S.due) ?? { due: [], given: [] };
@@ -753,7 +757,7 @@ const GROUPS: { id: string; name: string; title: string; lead: string; items: [s
     items: [['de-facut', 'De făcut'], ['cronometru', 'Start'], ['prelungire', 'Prelungește'], ['zona', 'Încheiere']] },
 ];
 /** Cards shown together with a menu item (an anchor of a bundled card opens its item). */
-const BUNDLE: Record<string, string[]> = { vot: ['vot', 'provocari', 'propuneri', 'pilot'], cronometru: ['streamer', 'cronometru'] };
+const BUNDLE: Record<string, string[]> = { vot: ['vot', 'provocari', 'propuneri', 'pilot', 'lista'], cronometru: ['streamer', 'cronometru'] };
 /** Old anchors (links in the guide, bookmarks) and the page they open now. */
 const ALIAS: Record<string, string> = { parteneri: 'sponsori', 'bingo-bife': 'bingo', roata: 'roata-premii', tombole: 'tombola', stare: 'cronometru', inghetare: 'rapid', 'ora-dubla': 'rapid', acum: 'rapid', cod: 'rapid', overlay: 'overlay-piese', azi: 'rapid', program: 'plan', pregatire: 'checklist' };
 /** Only Iceman (the broadcaster login) starts and ends the marathon; the database enforces it too. */
@@ -2030,6 +2034,20 @@ function render() {
         <button class="btn-ghost" data-act="veto" data-id="${c.id}">Veto</button></span></li>`).join('')}</ul>`
         : '<p class="empty">Nimic de făcut.</p>'}
     </section>`,
+    'lista': () => {
+      const lvl = (k: string) => (k === 'ușor' ? 'Ușor' : k === 'greu' ? 'Greu' : 'Mediu');
+      const pick = (id: string, sel: string) => `<select class="field" id="${id}" aria-label="Nivel">${LEVELS.map(([k, l]) => `<option value="${k}"${sel === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      const row = (c: Challenge) => `<li class="ch-row"><input class="field grow" id="chT-${c.id}" maxlength="140" value="${esc(c.title)}" aria-label="Provocarea">
+        ${pick(`chL-${c.id}`, c.level)}<button class="btn-ghost" data-act="chSave" data-id="${c.id}">Salvează</button><button class="btn-ghost" data-act="chHide" data-id="${c.id}">Scoate</button></li>`;
+      return `
+    <section class="card wide" id="lista">
+      <h2>Provocările (${S.pool.length})</h2>
+      ${LEVELS.map(([k, l]) => { const xs = S.pool.filter((c) => c.level === k); return `<h3 class="ch-h">${l} (${xs.length})</h3>${xs.length ? `<ul class="list">${xs.map(row).join('')}</ul>` : '<p class="empty">Niciuna.</p>'}`; }).join('')}
+      <div class="row"><label class="inline" style="flex:1 1 320px">Provocare nouă<input class="field" id="chNew" maxlength="140"></label>
+        <label class="inline">Nivel${pick('chNewL', 'mediu')}</label><button class="btn-primary" data-act="chAdd">Adaugă</button></div>
+      ${S.hidden.length ? `<details class="more" style="margin-top:14px"><summary>Scoase din vot (${S.hidden.length})</summary><ul class="list">${S.hidden.map((c) => `<li><span class="grow">${esc(c.title)} <span class="muted">· ${lvl(c.level)}</span></span><button class="btn-ghost" data-act="chShow" data-id="${c.id}">Pune înapoi</button></li>`).join('')}</ul></details>` : ''}
+    </section>`;
+    },
     'propuneri': () => `
     <section class="card wide" id="propuneri">
       <h2>Propuneri (${S.suggestions.length}) </h2>
@@ -2285,6 +2303,23 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
       if (S.draft.length < ROUND_SIZE) S.draft.push(id); else S.draft[slot] = id;
       resetTyped = true; render();
     }
+  },
+  chSave: (el) => {
+    const id = Number(el.dataset.id);
+    return call('mod_challenge_edit', { p_id: id, p_title: val(`chT-${id}`), p_level: val(`chL-${id}`), p_votable: true }, 'Salvat.');
+  },
+  chHide: (el) => {
+    const c = S.pool.find((x) => x.id === Number(el.dataset.id));
+    return !!c && ask(`Scoți «${c.title}» din vot?`) && call('mod_challenge_edit', { p_id: c.id, p_title: c.title, p_level: c.level, p_votable: false }, 'Scoasă din vot.');
+  },
+  chShow: (el) => {
+    const c = S.hidden.find((x) => x.id === Number(el.dataset.id));
+    return !!c && call('mod_challenge_edit', { p_id: c.id, p_title: c.title, p_level: c.level, p_votable: true }, 'Pusă înapoi.');
+  },
+  chAdd: () => {
+    const t = val('chNew').trim();
+    if (!t) { say('Scrie textul provocării.', true); document.getElementById('chNew')?.focus(); return; }
+    return call('mod_challenge_add', { p_title: t, p_level: val('chNewL') }, 'Adăugată.');
   },
   rSwap: (el) => { const id = Number(el.dataset.id); S.rSwap = S.rSwap === id ? null : id; render(); document.getElementById('rSwapSel')?.focus(); },
   rSwapCancel: () => { S.rSwap = null; render(); },
