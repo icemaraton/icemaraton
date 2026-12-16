@@ -75,13 +75,15 @@ async function refresh() {
   if (changed) render();
 }
 
-interface Way { label: string; n: number }
+interface Way { label: string; n: number; href?: string }
+/** The outside list's tasks are on elodoku.com (owner, 16 Dec 2026); tagged like the sponsor links. */
+const ELODOKU = 'https://elodoku.com/?utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton';
 function ways(r: Raffle, m: Mine | undefined): Way[] {
   const w: Way[] = [];
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
   if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
-  if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'elodoku.com', n: m?.ext ?? 0 });
+  if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
   return w;
 }
 
@@ -95,9 +97,10 @@ function state(r: Raffle): string {
 function card(r: Raffle): string {
   const m = loggedIn ? mine.get(r.id) : undefined;
   const total = m ? m.tw + m.wheel + m.ext : 0;
+  const name = (w: Way) => (w.href ? `<a class="rf-link" href="${esc(w.href)}">${esc(w.label)}</a>` : `<span>${esc(w.label)}</span>`);
   const list = ways(r, m).map((w) => loggedIn
-    ? `<li${w.n ? ' class="has"' : ''}><span>${esc(w.label)}</span><b>${fmtInt(w.n)}</b></li>`
-    : `<li><span>${esc(w.label)}</span></li>`).join('');
+    ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
+    : `<li>${name(w)}</li>`).join('');
   let me = '';
   if (loggedIn) {
     if (m?.won) me = '<p class="rf-big won"><strong>Ai câștigat</strong></p>';

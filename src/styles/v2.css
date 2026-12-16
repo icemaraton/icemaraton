@@ -719,6 +719,12 @@ html.booting #page { visibility: hidden; }
 .rf-ways.plain li { color: #C9D2DF; }
 .rf-ways.plain li::before { content: ''; flex: none; width: 6px; height: 6px; margin-right: 10px; align-self: center; background: var(--ice); transform: skewX(-12deg); }
 .rf-ways.plain li span { flex: 1 1 auto; }
+/* elodoku.com: a link (the outside list's tasks); padding makes it a 44 px target without moving the row. */
+.rf-link { margin: -12px 0; padding: 12px 0; color: var(--ice); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rf-link::after { content: ' ↗'; font-size: 0.85em; }
+.rf-link:hover { color: #F2F5FA; }
+.rf-link:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.rf-ways.plain li .rf-link { flex: 1 1 auto; }
 .rf-win { margin: 14px 0 0; font-size: 15px; color: #C9D2DF; }
 .rf-win b { color: #E6C46A; }
 .rf-tot { margin: auto 0 0; padding-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: #8C97A8; }
