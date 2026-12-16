@@ -1,4 +1,4 @@
-// Every 15 seconds (pg_cron → pg_net): fetch new TipeeeStream donations and
+// Every 10 seconds (pg_cron → pg_net; 15 s until 16 Dec 2026): fetch new TipeeeStream donations and
 // turn them into time on the clock. TipeeeStream has no webhooks and Twitch
 // never sees these donations, so this polls the TipeeeStream events API.
 //   * The API key is in Vault (tipeee_api_key) or an Edge Function secret
