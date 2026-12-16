@@ -3,7 +3,8 @@
 // (people, chances; no names). A viewer logged in with Twitch sees their own chances on each card, split by
 // where they came from (channel points or Discord, wheel tickets, outside list), and their share of the draw.
 // Public totals: public.raffle_lists (cached 15 s, migrations 20270101180000/190000); own entries:
-// public.my_raffles(). Loads when «Joacă» comes near the screen, then every 20 s while it is on screen.
+// public.my_raffles(). Loads when «Joacă» or «Comunitatea» comes near the screen, then every 20 s while one is on
+// screen. Also fills the «Tombola Legendelor» line under the Legende panels.
 
 import { site } from '../data/site';
 import { fmtInt, brandRed } from '../lib/format';
@@ -12,7 +13,9 @@ interface Raffle {
   id: number; prize: string; sponsor: string | null; pinned: string | null; rule: string; cost: number | null;
   open: boolean; atStart: boolean; wheel: boolean; external: boolean; winners: string[]; people: number; chances: number;
 }
-interface Mine { id: number; tw: number; wheel: number; ext: number; can: boolean; won: boolean }
+interface Mine { id: number; tw: number; wheel: number; ext: number; leg?: number; cats?: string[]; can: boolean; won: boolean }
+/** «Tombola Legendelor» (owner, 16 Dec 2026): top 5 of each top, one chance per place. */
+const LEGENDS: [string, string][] = [['donated', 'Top 5 donatori'], ['gifts', 'Top 5 subs dăruite'], ['bits', 'Top 5 biți'], ['hours', 'Top 5 viewers']];
 
 const panel = document.getElementById('tombole');
 const box = panel?.querySelector<HTMLElement>('[data-raffles]');
@@ -82,6 +85,7 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   const w: Way[] = [];
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
   if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
+  if (r.rule === 'legends') for (const [k, label] of LEGENDS) w.push({ label, n: m?.cats?.includes(k) ? 1 : 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
   if (r.external || (m?.ext ?? 0) > 0) w.push({ label: 'elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
   return w;
@@ -96,7 +100,7 @@ function state(r: Raffle): string {
 
 function card(r: Raffle): string {
   const m = loggedIn ? mine.get(r.id) : undefined;
-  const total = m ? m.tw + m.wheel + m.ext : 0;
+  const total = m ? m.tw + m.wheel + m.ext + (m.leg ?? 0) : 0;
   const name = (w: Way) => (w.href ? `<a class="rf-link" href="${esc(w.href)}">${esc(w.label)}</a>` : `<span>${esc(w.label)}</span>`);
   const list = ways(r, m).map((w) => loggedIn
     ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
@@ -111,7 +115,7 @@ function card(r: Raffle): string {
   const winners = r.winners.length ? `<p class="rf-win">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: <b>${r.winners.map(esc).join(', ')}</b></p>` : '';
   return `<article class="rf-card${r.pinned === 'main' ? ' main' : ''}${total ? ' in' : ''}" aria-labelledby="rf-p${r.id}">
     <div class="rf-head">${state(r)}</div>
-    <h4 id="rf-p${r.id}" class="rf-prize">${esc(r.prize)}</h4>
+    <h4 id="rf-p${r.id}" class="rf-prize">${brandRed(esc(r.prize))}</h4>
     ${r.sponsor ? `<p class="rf-by">de la ${brandRed(esc(r.sponsor))}</p>` : ''}
     ${me}
     ${list ? `<ul class="rf-ways${loggedIn ? '' : ' plain'}" aria-label="${loggedIn ? 'Șansele tale' : 'Cum intri'}">${list}</ul>` : ''}
@@ -120,7 +124,17 @@ function card(r: Raffle): string {
   </article>`;
 }
 
+/** The line under the Legende panels: which prize the tops play for. */
+function legendLine() {
+  const el = document.querySelector<HTMLElement>('[data-legend-raffle]');
+  if (!el) return;
+  const r = raffles.find((x) => x.rule === 'legends');
+  el.hidden = !r;
+  if (r) el.innerHTML = `<span class="lg-r-tag">Tombola Legendelor</span> <span class="lg-r-prize">${brandRed(esc(r.prize))}</span> <a class="rf-link lg-r-link" href="#tombole">Șansele tale</a>`;
+}
+
 function render() {
+  legendLine();
   if (!panel || !box) return;
   panel.hidden = raffles.length === 0;
   const lead = loggedIn ? ''
@@ -138,10 +152,16 @@ if (panel && box) {
     clearInterval(timer);
     if (visible && document.visibilityState === 'visible') timer = window.setInterval(() => void refresh(), 20_000);
   };
-  new IntersectionObserver((entries) => {
-    visible = entries.some((x) => x.isIntersecting);
+  // «Joacă» (the cards) and «Comunitatea» (the Legende line); the panel itself is hidden until there is a raffle.
+  const near = new Set<Element>();
+  const io = new IntersectionObserver((entries) => {
+    for (const x of entries) { if (x.isIntersecting) near.add(x.target); else near.delete(x.target); }
+    visible = near.size > 0;
     if (visible) void refresh();
     tick();
-  }, { rootMargin: '400px 0px' }).observe(panel.closest('section') ?? panel);   // the panel itself is hidden until there is a raffle
+  }, { rootMargin: '400px 0px' });
+  io.observe(panel.closest('section') ?? panel);
+  const legendsSec = document.getElementById('comunitate');
+  if (legendsSec) io.observe(legendsSec);
   document.addEventListener('visibilitychange', () => { if (visible && document.visibilityState === 'visible') void refresh(); tick(); });
 }

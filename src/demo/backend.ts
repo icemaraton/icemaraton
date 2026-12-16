@@ -48,7 +48,7 @@ const won = (s: { prizes: DemoPrize[] }, x: DemoSpin) => x.label !== undefined
   ? { win: x.label, sponsor: x.sponsor ?? null, isWin: !!x.isWin }
   : { win: s.prizes[x.prize]?.win ?? '', sponsor: s.prizes[x.prize]?.sponsor ?? null, isWin: !!s.prizes[x.prize]?.isWin };
 interface DemoRaffle {
-  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null; by: string; at: number;
+  id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; minHours: number | null; by: string; at: number;
   /** Fixed raffle (migration 20270101140000): 'main' = the big one; neither can be deleted. */
   pinned?: 'main' | 'fixed' | null;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
@@ -143,11 +143,11 @@ export interface DemoState {
 /** Same as the seeded `rates` table: seconds for every `per` units. */
 const RATES = { tier1: [360, 1], tier2: [720, 1], tier3: [1080, 1], gift: [360, 1], bits: [240, 400], donation: [360, 1] } as const;
 /** A raffle rule as private.raffle_rule_ok() checks it. */
-function raffleRule(rule: unknown, hours: unknown): { rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null } {
-  if (rule !== 'all' && rule !== 'subs' && rule !== 'hours' && rule !== 'points' && rule !== 'discord') fail('bad_raffle');
+function raffleRule(rule: unknown, hours: unknown): { rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; minHours: number | null } {
+  if (rule !== 'all' && rule !== 'subs' && rule !== 'hours' && rule !== 'points' && rule !== 'discord' && rule !== 'legends') fail('bad_raffle');
   const h = rule === 'hours' ? Number(hours) : null;
   if (rule === 'hours' && (!h || h <= 0 || h > 2000)) fail('bad_raffle_hours');
-  return { rule: rule as 'all' | 'subs' | 'hours' | 'points' | 'discord', minHours: h };
+  return { rule: rule as 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends', minHours: h };
 }
 /** Bingo phase, as private.bingo_phase() in the database. */
 const bingoOpensAt = (s: DemoState) => (s.bingo.opensAt === undefined ? 0 : s.bingo.opensAt);
@@ -639,7 +639,20 @@ export class DemoBackend {
 
   // ---- Tombole and «Premii de dat» (same rules as migration 20261216100000) ----------
   /** Who is on a raffle's list: the simulated players (viewer_…) and the demo viewer when logged in. */
+  /** «Tombola Legendelor»: the top 5 of each top (as private.legends_pool), one row per place. */
+  private legendsPool(s: DemoState, includeMods = false): [string, string][] {
+    const modSet = new Set(s.mods.map((m) => m.toLowerCase()));
+    const ok = (u: string) => u.toLowerCase() !== 'icemanlucky' && (includeMods || !modSet.has(u.toLowerCase()));
+    const top = (tab: BoardTab, kind?: string) => {
+      const totals: Record<string, number> = { ...s.boardBase[tab] };
+      if (kind) for (const e of s.events) if (e.kind === kind && e.user_login) totals[e.user_login] = (totals[e.user_login] ?? 0) + e.quantity;
+      return Object.entries(totals).filter(([u, n]) => n > 0 && ok(u)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([u]) => u);
+    };
+    const cats: [string, string[]][] = [['donated', top('donations', 'donation')], ['gifts', top('gifts', 'gift')], ['bits', top('bits', 'bits')], ['hours', top('hours')]];
+    return cats.flatMap(([c, us]) => us.map((u) => [u, c] as [string, string]));
+  }
   private rafflePool(s: DemoState, rule: { rule: string; minHours: number | null; includeMods?: boolean; entries?: string[] }): string[] {
+    if (rule.rule === 'legends') return this.legendsPool(s, rule.includeMods).map(([u]) => u);
     if (rule.rule === 'points' || rule.rule === 'discord') {
       const modSet = new Set(s.mods.map((m) => m.toLowerCase()));
       return (rule.entries ?? []).filter((n) => n.toLowerCase() !== 'icemanlucky' && (rule.includeMods || !modSet.has(n.toLowerCase())));
@@ -1447,13 +1460,14 @@ export class DemoBackend {
       case 'mod_raffle_people': {
         const r = (this.load().raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return [];
-        const m = new Map<string, { key: string; name: string; login: string; tw: number; wheel: number; ext: number; rows: number[]; total: number }>();
-        const get = (n: string) => { const k = n.toLowerCase(); let p = m.get(k); if (!p) m.set(k, p = { key: k, name: n, login: n, tw: 0, wheel: 0, ext: 0, rows: [], total: 0 }); return p; };
+        const m = new Map<string, { key: string; name: string; login: string; tw: number; wheel: number; ext: number; leg: number; cats: string[]; rows: number[]; total: number }>();
+        const get = (n: string) => { const k = n.toLowerCase(); let p = m.get(k); if (!p) m.set(k, p = { key: k, name: n, login: n, tw: 0, wheel: 0, ext: 0, leg: 0, cats: [], rows: [], total: 0 }); return p; };
+        if (r.rule === 'legends') for (const [u, c] of this.legendsPool(this.load(), r.includeMods)) { const p = get(u); p.leg++; p.cats.push(c); }
         const entries = r.rule === 'discord' ? (r.posts ?? []).filter((p) => p.status === 'approved').map((p) => p.name) : (r.entries ?? []);
         for (const n of entries) get(n).tw++;
         for (const n of r.tickets ?? []) get(n).wheel++;
         for (const x of [...(r.manual ?? [])].sort((p, q) => q.id - p.id)) { const p = get(x.name); p.ext += x.n; p.rows.push(x.id); }
-        return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
+        return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext + p.leg })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
       }
       case 'raffle_lists': {
         // Public totals (migrations 20270101180000/190000): people and chances, no names.
@@ -1478,8 +1492,8 @@ export class DemoBackend {
         if (s.viewer.state === 'out') return [];
         const me = s.viewer.name.toLowerCase();
         return (s.raffles ?? []).filter((r) => !r.ended).map((r) => {
-          const p = (this.rpc('mod_raffle_people', { p_id: r.id }) as { key: string; tw: number; wheel: number; ext: number }[]).find((x) => x.key === me);
-          return { id: r.id, tw: p?.tw ?? 0, wheel: p?.wheel ?? 0, ext: p?.ext ?? 0, can: true, won: r.draws.some((d) => d.name.toLowerCase() === me) };
+          const p = (this.rpc('mod_raffle_people', { p_id: r.id }) as { key: string; tw: number; wheel: number; ext: number; leg: number; cats: string[] }[]).find((x) => x.key === me);
+          return { id: r.id, tw: p?.tw ?? 0, wheel: p?.wheel ?? 0, ext: p?.ext ?? 0, leg: p?.leg ?? 0, cats: p?.cats ?? [], can: true, won: r.draws.some((d) => d.name.toLowerCase() === me) };
         });
       }
       case 'mod_raffle_manual_step': return this.mutate((s) => {
