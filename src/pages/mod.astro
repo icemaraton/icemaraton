@@ -149,6 +149,9 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       .rf-ticks { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 10px; }
       .rf-streamline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; min-height: 32px; }
       .rf-item.on-stream { box-shadow: inset 3px 0 0 var(--ice, #3FD0FF); padding-left: 14px; }
+      /* The big raffle (pinned 'main'): gold, the only gold raffle on /mod. */
+      .rf-item.rf-main { box-shadow: inset 4px 0 0 #F2C14E; background: rgba(242, 193, 78, .06); padding-left: 16px; padding-right: 12px; }
+      .rf-ext > summary { color: #F2C14E; }
       .rf-chan { display: flex; align-items: flex-end; gap: 6px; position: relative; }
       .rf-chan .sr-only { left: 0; top: 0; }
       /* Discord raffles: posts to approve */
@@ -586,6 +589,7 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       .pill { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; font-size: 12px; letter-spacing: .08em; line-height: 1; vertical-align: middle; font-style: normal; white-space: nowrap; }
       .pill.ok { background: rgba(63, 208, 255, .12); color: #8FE4FF; box-shadow: inset 0 0 0 1px rgba(63, 208, 255, .35); }
       .pill.warn { background: rgba(242, 193, 78, .10); color: #F2C14E; box-shadow: inset 0 0 0 1px rgba(242, 193, 78, .35); }
+      .pill.gold { background: #F2C14E; color: #1A1300; }
       .pill.bad { background: rgba(213, 22, 43, .16); color: #FF8A95; box-shadow: inset 0 0 0 1px rgba(255, 90, 110, .4); }
       .pill.off { background: #111823; color: var(--tx2); box-shadow: inset 0 0 0 1px var(--ln3); }
       .pill.white { background: rgba(242, 245, 250, .08); color: #F2F5FA; box-shadow: inset 0 0 0 1px rgba(242, 245, 250, .35); }

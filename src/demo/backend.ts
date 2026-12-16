@@ -49,6 +49,8 @@ const won = (s: { prizes: DemoPrize[] }, x: DemoSpin) => x.label !== undefined
   : { win: s.prizes[x.prize]?.win ?? '', sponsor: s.prizes[x.prize]?.sponsor ?? null, isWin: !!s.prizes[x.prize]?.isWin };
 interface DemoRaffle {
   id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; minHours: number | null; by: string; at: number;
+  /** Fixed raffle (migration 20270101140000): 'main' = the big one; neither can be deleted. */
+  pinned?: 'main' | 'fixed' | null;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
   pointsCost?: number | null; entries?: string[]; entriesClosed?: number | null;
   /** Wheel tickets (migration 20270101100000): one name per ticket, +1 chance each. */
@@ -673,7 +675,7 @@ export class DemoBackend {
   rafflesFor(s: DemoState) {
     const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null);
     return [...(s.raffles ?? [])].sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.id - a.id).map((r) => ({
-      id: r.id, prize: r.prize, sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
+      id: r.id, pinned: r.pinned ?? null, prize: r.prize, sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
       include_mods: !!r.includeMods, allow_past_winners: r.allowPast !== false, allow_repeat: !!r.allowRepeat,
       discord_channel: r.channel ?? null, discord_guild: null, discord_error: null, discord_read_at: r.rule === 'discord' ? iso(Date.now() - 4000) : null,
       posts: r.rule === 'discord' ? [...(r.posts ?? [])].sort((a, b) => Number(a.status !== 'pending') - Number(b.status !== 'pending') || b.at - a.at)
@@ -1418,6 +1420,7 @@ export class DemoBackend {
       });
       case 'mod_raffle_delete': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (r?.pinned) fail('raffle_fixed');
         if (r?.draws.length) fail('raffle_drawn');
         s.raffles = (s.raffles ?? []).filter((x) => x.id !== Number(a.p_id));
         s.prizes.forEach((p) => { if (p.raffle === Number(a.p_id)) { p.raffle = null; p.weight = 0; } });

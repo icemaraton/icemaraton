@@ -75,6 +75,7 @@ const errors: Record<string, string> = {
   not_points_raffle: 'Doar la tombolele cu puncte.',
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
+  raffle_fixed: 'Tombola e fixă: nu se poate șterge.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
   need_2_16: 'Roata are între 2 și 16 felii.',
   bad_prizes: 'Fiecare felie: text pe roată (max 16) și premiul.',
@@ -280,7 +281,7 @@ const toLocal = (iso: string | null) => {
 // ---- State ----
 interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string }
 interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null; edited?: string | null }
-interface Raffle { id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
+interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number; tickets?: number;
   on_stream?: boolean; ended_at?: string | null;
@@ -1428,6 +1429,8 @@ function discordState(r: Raffle): string {
 // elsewhere). Each chance is one more row in the draw and adds to the person's Twitch/Discord entry.
 // Open until the first draw (migration 20261229100000).
 const manualOpen = new Set<number>();
+/** The big raffle's outside list starts open; this remembers that it was closed here. */
+const manualShut = new Set<number>();
 /** «nume», «nume, 3», «nume x3», «nume<TAB>3» → rows; the first bad line number otherwise. */
 function parseManual(text: string): { rows: { name: string; n: number }[] } | { bad: number } {
   const rows: { name: string; n: number }[] = [];
@@ -1452,8 +1455,9 @@ function raffleManualHtml(r: Raffle): string {
   const rows = list.map((m) => `<li><span class="grow"><strong>${esc(m.name)}</strong>${m.n > 1 ? ` ×${m.n}` : ''}
       <span class="muted">${[m.source, m.by].filter(Boolean).map((x) => esc(x!)).join(' · ')}</span></span>
       ${drawn ? '' : `<button class="btn-ghost btn-s" data-act="manualDel" data-id="${r.id}" data-row="${m.id}" aria-label="Scoate ${esc(m.name)}">Scoate</button>`}</li>`).join('');
-  return `<details class="more" data-manual="${r.id}"${manualOpen.has(r.id) ? ' open' : ''} style="margin-top:12px">
-    <summary>Adăugate manual${list.length ? ` · ${count(names, 'nume', 'nume')} · ${count(total, 'șansă', 'șanse')}` : ''}</summary>
+  const open = manualOpen.has(r.id) || (r.pinned === 'main' && !manualShut.has(r.id));
+  return `<details class="more${r.pinned === 'main' ? ' rf-ext' : ''}" data-manual="${r.id}"${open ? ' open' : ''} style="margin-top:12px">
+    <summary>Listă externă${list.length ? ` · ${count(names, 'nume', 'nume')} · ${count(total, 'șansă', 'șanse')}` : ''}</summary>
     ${drawn ? '' : `<label class="inline" style="display:block;margin-top:12px">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
       <textarea class="field" id="rf${r.id}Manual" rows="4" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
@@ -1467,7 +1471,8 @@ function raffleManualHtml(r: Raffle): string {
 document.addEventListener('toggle', (e) => {
   const d = e.target as HTMLElement;
   if (!(d instanceof HTMLDetailsElement) || !d.dataset.manual) return;
-  if (d.open) manualOpen.add(Number(d.dataset.manual)); else manualOpen.delete(Number(d.dataset.manual));
+  const id = Number(d.dataset.manual);
+  if (d.open) { manualOpen.add(id); manualShut.delete(id); } else { manualOpen.delete(id); manualShut.add(id); }
 }, true);
 function tombolaHtml(): string {
   const P = S.rafflePreview;
@@ -1479,13 +1484,14 @@ function tombolaHtml(): string {
     </div>
     ${raffleTicks('rf')}
     <p class="hint" id="rfCount">${P && P.key.startsWith('rf:') && P.n !== null ? `Pe listă acum: <strong>${fmtInt(P.n)}</strong>` : 'Pe listă acum: se numără…'}</p>`;
-  const active = S.raffles.filter((r) => !r.ended_at), ended = S.raffles.filter((r) => r.ended_at);
+  const rank = (r: Raffle) => (r.pinned === 'main' ? 0 : r.pinned === 'fixed' ? 1 : 2);
+  const active = S.raffles.filter((r) => !r.ended_at).sort((a, b) => rank(a) - rank(b)), ended = S.raffles.filter((r) => r.ended_at);
   const rows = active.map((r) => {
     const drawn = r.draws.length > 0;
     const last = r.draws[r.draws.length - 1];
     const phase = drawn ? 'Câștigător pe ecran' : r.entries_closed_at ? 'Înscrieri închise' : 'Înscrieri deschise';
-    return `<li class="rf-item${r.on_stream ? ' on-stream' : ''}" style="display:block">
-      <div class="rf-streamline">${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
+    return `<li class="rf-item${r.on_stream ? ' on-stream' : ''}${r.pinned === 'main' ? ' rf-main' : ''}" style="display:block">
+      <div class="rf-streamline">${r.pinned === 'main' ? '<span class="pill gold">Principală</span> ' : r.pinned === 'fixed' ? '<span class="pill white">Fixă</span> ' : ''}${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
         : (r.rule === 'discord' || r.rule === 'points') && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
         : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
       <div class="fgrid">
@@ -1508,7 +1514,7 @@ function tombolaHtml(): string {
         ${last ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
         ${r.on_stream ? `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="0">Scoate de pe stream</button>` : ''}
         <button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>
-        ${!drawn ? `<button class="btn-ghost btn-danger" data-act="raffleDel" data-id="${r.id}">Șterge</button>` : ''}
+        ${!drawn && !r.pinned ? `<button class="btn-ghost btn-danger" data-act="raffleDel" data-id="${r.id}">Șterge</button>` : ''}
       </div></li>`;
   }).join('');
   const endedRows = ended.map((r) => `<li><span class="grow"><strong>${esc(r.prize)}</strong>${r.sponsor ? ` <span class="muted">de la ${esc(r.sponsor)}</span>` : ''}<br><span class="muted">încheiată ${when(r.ended_at ?? null)}${r.draws.length ? ` · câștigători: ${r.draws.map((d) => esc(d.login)).join(', ')}` : ' · fără tragere'}</span></span></li>`).join('');
