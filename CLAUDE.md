@@ -78,7 +78,7 @@ Build the static site so it matches the design, with every interaction working o
 
 ## Decided
 
-- **Name:** ICEMARATON (Iceman + maraton), renamed from FULGATHON on 22 Nov 2026; the design files in `design/` still show the old name. Snowflakes remain the visual theme (and mark each 30 minutes watched toward the daily wheel). Band line: "Fiecare sub e un fulg. Facem viscol."
+- **Name:** ICEMARATON (Iceman + maraton), renamed from FULGATHON on 22 Nov 2026; the design files in `design/` still show the old name. Snowflakes remain the visual theme (the wheel's four «30 minutes» snowflakes and its «Acum: x / 120 min» counter were removed on 16 Dec 2026, owner: one line says what's left). Band line: "Fiecare sub e un fulg. Facem viscol."
 - **Hosting:** Cloudflare Workers static assets at https://icemanlucky.ro (custom domain from 23 Nov 2026; workers.dev still works), deployed with wrangler from this computer; backend on Supabase.
 - **Dates:** 20 Dec 2026 12:00 → scheduled end 10 Jan 2027 12:00 (Romania time), set in the database (moderators can change them on /mod).
 - **Time rates (23 Nov 2026):** 1 € donation +6 min, Tier 1/Prime +6, Tier 2 +12, Tier 3 +18, gift sub +6 each, 400 bits +4. Focus on donations over subs.

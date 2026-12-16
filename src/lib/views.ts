@@ -110,15 +110,6 @@ ${g.locked ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
     .join('');
 }
 
-function flakes(v: Vals): string {
-  return v.flakes
-    .map(
-      (f) =>
-        `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color: ${f.color}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2"></path></svg>`,
-    )
-    .join('');
-}
-
 function board(v: Vals): string {
   if (v.boardEmpty) return emptyRow('Încă nu e nimeni în clasament.');
   return v.board
@@ -466,7 +457,6 @@ export const views = {
   voteTabs: (v: Vals) => tabs(v.voteTabs, 'vote', '20px', ' letter-spacing: 0.03em;'),
   challenges,
   goals,
-  flakes,
   boardTabs: (v: Vals) => tabs(v.boardTabs, 'board', '18px', ''),
   board,
   bingo,

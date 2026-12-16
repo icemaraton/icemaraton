@@ -258,15 +258,13 @@ export function derive(s: State, d: SiteData) {
   const NEED = WHEEL_NEED;
   const period = wheelPeriod(s.now);
   const watched = Math.min(NEED, Math.max(0, s.watchedNow));
-  const flakes = [0, 1, 2, 3].map((i) => ({ color: watched >= (i + 1) * 30 ? 'var(--ice)' : '#2A3445' }));
   const spins = s.spins;
-  const flakesLabel = `${watched} din ${NEED} de minute privite până la ${period.ends}`;
   const wheelLive = live;
   const flakesNote = !wheelLive ? 'Roata se deschide odată cu maratonul.'
     : spins > 0 ? 'Rotirea ta te așteaptă.'
     : s.spunNow ? `Următoarea rotire: 2 ore în chat de la ${period.ends}.`
     : NEED - watched > period.minutesLeft ? `Nu mai ajunge timpul. De la ${period.ends} începi din nou.`
-    : `Încă ${count(NEED - watched, 'minut', 'minute')} până la ${period.ends}.`;
+    : `Încă ${count(NEED - watched, 'minut', 'minute')} în chat pentru o rotire.`;
   const segDeg = 360 / Math.max(1, d.prizes.length);
   const prizes = d.prizes.map((p, i) => ({ short: p[0], color: p[2], rot: 'rotate(' + (i * segDeg + segDeg / 2 - 90) + 'deg)' }));
 
@@ -590,11 +588,12 @@ export function derive(s: State, d: SiteData) {
     upNext: d.upNext, completed: d.completed,
     tabOpen: vt === 'open', tabNext: vt === 'next', tabDone: vt === 'done',
 
-    prizes, wheelTransform: `rotate(${s.wheelDeg}deg)`, spinning, flakes,
-    flakesLabel,
+    prizes, wheelTransform: `rotate(${s.wheelDeg}deg)`, spinning,
     flakesNote,
     spinsText: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? (s.bonusSpins > 0 ? 'Ai 1 rotire bonus' : 'Ai 1 rotire')
-      : s.spunNow ? 'Ai învârtit' : `Acum: ${watched} / ${NEED} min`,
+      : s.spunNow ? 'Ai învârtit' : '',
+    // Owner, 16 Dec 2026: no minutes counter or snowflakes; the note under it says what's left.
+    hasSpinsText: !isOut && (spins > 0 || s.spunNow),
     spinLabel: isOut ? 'Conectează-te ca să învârți' : spinning ? 'Se învârte…' : spins > 0 ? 'Învârte roata'
       : s.spunNow ? `Revino la ${period.ends}` : 'Mai stai puțin!',
     bonusText: s.bonusSpins > 0 ? `Ai ${s.bonusSpins === 1 ? '1 rotire bonus' : s.bonusSpins + ' rotiri bonus'} din coduri secrete.` : '',
