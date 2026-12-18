@@ -1,4 +1,4 @@
-// Every link that leaves the site opens in a new tab (owner, 14 Dec 2026). Links inside the site (the
+// Every link that leaves the site opens in a new tab (owner, 14 Dec 2026; /mod too since 18 Dec 2026). Links inside the site (the
 // menu's #anchors, /sponsori, …) stay in the same tab. Done on click, so it also covers links drawn
 // later by the live page (sponsors, clips) without touching each place that makes one.
 function leavesSite(a: HTMLAnchorElement): boolean {
