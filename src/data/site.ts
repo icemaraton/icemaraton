@@ -10,7 +10,7 @@ export const site = {
     discord: 'https://discord.gg/GKQfQNHvUH',
     /** TipeeeStream donation page (account icemanlucky; euros only, see CLAUDE.md). */
     donate: 'https://www.tipeeestream.com/icemanlucky/donation',
-    youtube: '#',
+    youtube: 'https://www.youtube.com/@icemanlucky',
     tiktok: 'https://www.tiktok.com/@icemanlucky',
     kick: 'https://kick.com/icemanlucky',
     /** WhatsApp channel (shared on Discord, 16 Dec 2026). */
