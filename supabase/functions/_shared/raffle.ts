@@ -8,7 +8,7 @@ import { broadcasterToken, getConfig, helix, type Db } from './twitch.ts';
 
 export const MANAGE_REDEMPTIONS = 'channel:manage:redemptions';
 
-/** Reward title on Twitch: at most 45 characters. */
+/** Reward title on Twitch: at most 45 characters («Titlu pe Twitch» on /mod keeps it short, max 36). */
 const title = (prize: string) => {
   const t = `Tombolă: ${prize.trim()}`;
   return t.length > 45 ? `${t.slice(0, 44).trimEnd()}…` : t;
@@ -18,10 +18,11 @@ const PROMPT = 'Fiecare intrare e o șansă în plus. Câștigătorul se trage p
 export async function raffleSync(db: Db): Promise<{ created: number; deleted: number; errors: string[] }> {
   const { data: plan, error } = await db.rpc('raffle_reward_plan');
   if (error) throw error;
-  const p = plan as { test: boolean; create: { id: number; prize: string; cost: number }[]; delete: { id: number; reward: string }[]; trash: string[] };
-  const out = { created: [] as Record<string, unknown>[], deleted: [] as Record<string, unknown>[], trashed: [] as string[] };
+  const p = plan as { test: boolean; create: { id: number; prize: string; title?: string | null; cost: number }[]; update?: { id: number; reward: string; prize: string; title: string | null }[]; delete: { id: number; reward: string }[]; trash: string[] };
+  const update = p.update ?? [];
+  const out = { created: [] as Record<string, unknown>[], updated: [] as Record<string, unknown>[], deleted: [] as Record<string, unknown>[], trashed: [] as string[] };
   const errors: string[] = [];
-  if (!p.create.length && !p.delete.length && !p.trash.length) return { created: 0, deleted: 0, errors };
+  if (!p.create.length && !update.length && !p.delete.length && !p.trash.length) return { created: 0, deleted: 0, errors };
   // «Mod test»: nothing on Twitch; the raffles say why.
   if (p.test) {
     out.created = p.create.map((c) => ({ id: c.id, error: 'test' }));
@@ -44,7 +45,7 @@ export async function raffleSync(db: Db): Promise<{ created: number; deleted: nu
   for (const c of p.create) {
     const r = await helix(`/channel_points/custom_rewards?broadcaster_id=${bid}`, token, {
       method: 'POST',
-      body: JSON.stringify({ title: title(c.prize), cost: c.cost, prompt: PROMPT, is_enabled: true, background_color: '#3FD0FF', should_redemptions_skip_request_queue: false }),
+      body: JSON.stringify({ title: title(c.title || c.prize), cost: c.cost, prompt: PROMPT, is_enabled: true, background_color: '#3FD0FF', should_redemptions_skip_request_queue: false }),
     });
     if (r.ok) {
       out.created.push({ id: c.id, reward: (await r.json())?.data?.[0]?.id ?? '' });
@@ -53,6 +54,20 @@ export async function raffleSync(db: Db): Promise<{ created: number; deleted: nu
       console.error('raffle reward create', r.status, body);
       const code = r.status === 400 && /duplicate|same title|title/i.test(body) ? 'title_taken' : r.status === 403 ? 'not_allowed' : `twitch_${r.status}`;
       out.created.push({ id: c.id, error: code });
+      errors.push(code);
+    }
+  }
+  // «Titlu pe Twitch» changed while the reward is up (migration 20270101300000): rename it.
+  for (const u of update) {
+    const r = await helix(`/channel_points/custom_rewards?broadcaster_id=${bid}&id=${encodeURIComponent(u.reward)}`, token, {
+      method: 'PATCH', body: JSON.stringify({ title: title(u.title || u.prize) }),
+    });
+    if (r.ok) out.updated.push({ id: u.id });
+    else {
+      const body = (await r.text()).slice(0, 300);
+      console.error('raffle reward rename', r.status, body);
+      const code = r.status === 400 && /duplicate|same title|title/i.test(body) ? 'title_taken' : `twitch_${r.status}`;
+      out.updated.push({ id: u.id, error: code });
       errors.push(code);
     }
   }

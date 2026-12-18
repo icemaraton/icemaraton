@@ -51,6 +51,8 @@ interface DemoRaffle {
   id: number; prize: string; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; minHours: number | null; by: string; at: number;
   /** Prize links (migration 20270101240000): words of the prize → page. */
   links?: { t: string; u: string }[];
+  /** Short title for the reward on Twitch (migration 20270101300000). */
+  twitchTitle?: string | null;
   /** Fixed raffle (migration 20270101140000): 'main' = the big one; neither can be deleted. */
   pinned?: 'main' | 'fixed' | null;
   /** Channel points (migration 20261220100000): the cost, who redeemed (demo: sample viewers), entries closed at. */
@@ -693,7 +695,7 @@ export class DemoBackend {
   rafflesFor(s: DemoState) {
     const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null);
     return [...(s.raffles ?? [])].sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.id - a.id).map((r) => ({
-      id: r.id, pinned: r.pinned ?? null, prize: r.prize, links: r.links ?? [], sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
+      id: r.id, pinned: r.pinned ?? null, prize: r.prize, links: r.links ?? [], twitch_title: r.twitchTitle ?? null, sponsor: r.sponsor, rule: r.rule, min_hours: r.minHours, created_by: r.by, created_at: iso(r.at),
       include_mods: !!r.includeMods, allow_past_winners: r.allowPast !== false, allow_repeat: !!r.allowRepeat,
       discord_channel: r.channel ?? null, discord_guild: null, discord_error: null, discord_read_at: r.rule === 'discord' ? iso(Date.now() - 4000) : null,
       posts: r.rule === 'discord' ? [...(r.posts ?? [])].sort((a, b) => Number(a.status !== 'pending') - Number(b.status !== 'pending') || b.at - a.at)
@@ -1434,6 +1436,15 @@ export class DemoBackend {
       case 'mod_bingo_replay': return this.bingoReplay();
       case 'mod_bingo_draw': return this.bingoDraw();
       case 'mod_raffles': return this.rafflesFor(this.load());
+      case 'mod_raffle_twitch_title': return this.mutate((s) => {
+        const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (!r) return fail('no_raffle');
+        if (r.ended) fail('raffle_ended');
+        if (r.rule !== 'points') fail('not_points');
+        const t = String(a.p_title ?? '').trim();
+        if (t.length > 36) fail('title_too_long');
+        r.twitchTitle = t || null;
+      });
       case 'mod_raffle_links': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
