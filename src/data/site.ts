@@ -11,7 +11,10 @@ export const site = {
     /** TipeeeStream donation page (account icemanlucky; euros only, see CLAUDE.md). */
     donate: 'https://www.tipeeestream.com/icemanlucky/donation',
     youtube: '#',
-    tiktok: '#',
+    tiktok: 'https://www.tiktok.com/@icemanlucky',
+    kick: 'https://kick.com/icemanlucky',
+    /** WhatsApp channel (shared on Discord, 16 Dec 2026). */
+    whatsapp: 'https://whatsapp.com/channel/0029VbDXWHI9Bb5sMomKcq1J',
     instagram: 'https://www.instagram.com/icemanluckyofficial/',
     /** "Vezi clipul" links on completed challenges. */
     clip: '#',
