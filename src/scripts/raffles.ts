@@ -80,8 +80,8 @@ async function refresh() {
 }
 
 interface Way { label: string; n: number; href?: string }
-/** The outside list's tasks are on elodoku.com (owner, 16 Dec 2026); tagged like the sponsor links. */
-const ELODOKU = 'https://elodoku.com/?utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton';
+/** The outside list's tasks are on elodoku.com/events (owner, 18 Dec 2026; the label stays «elodoku.com»); tagged like the sponsor links. */
+const ELODOKU = 'https://elodoku.com/events?utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton';
 function ways(r: Raffle, m: Mine | undefined): Way[] {
   const w: Way[] = [];
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
