@@ -7,7 +7,7 @@ export const site = {
   links: {
     twitch: 'https://twitch.tv/icemanlucky',
     subscribe: 'https://twitch.tv/subs/icemanlucky',
-    discord: '#',
+    discord: 'https://discord.gg/GKQfQNHvUH',
     /** TipeeeStream donation page (account icemanlucky; euros only, see CLAUDE.md). */
     donate: 'https://www.tipeeestream.com/icemanlucky/donation',
     youtube: '#',

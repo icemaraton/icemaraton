@@ -142,4 +142,4 @@ Build the static site so it matches the design, with every interaction working o
 - **Prizes:** wheel prizes, "Ora dublă" schedule; the bingo prize (a sponsor product; set it on /mod → Bingo).
 - **Multistreaming:** whether watch time from other platforms (YouTube, Kick, TikTok) should count; see the note in `docs/go-live.md`.
 - **Sponsors:** (edited on /mod → Sponsori) none signed yet, so every slot shows «LOGO» (never show a brand name before it's confirmed; «Zona IT» was removed on 24 Nov 2026). Still needed: names, logos (ideally SVG plus all-white versions), links, level (Sponsor / Partener), what each one backs and the contact email for new sponsors.
-- Discord invite, YouTube link, repo name. Set (footer, with icons, 18 Dec 2026): Instagram @icemanluckyofficial, TikTok @icemanlucky, Kick icemanlucky, the WhatsApp channel.
+- YouTube link, repo name. Set (footer, with icons, 18 Dec 2026): Instagram @icemanluckyofficial, TikTok @icemanlucky, Kick icemanlucky, the WhatsApp channel, Discord https://discord.gg/GKQfQNHvUH.
