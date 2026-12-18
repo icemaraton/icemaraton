@@ -1587,7 +1587,7 @@ function tombolaHtml(): string {
   const rank = (r: Raffle) => (r.pinned === 'main' ? 0 : r.pinned === 'fixed' ? 1 : 2);
   // Each fixed raffle has its own colour (owner, 16 Dec 2026): the big one gold, then green, violet and pink (by id).
   const fixedIds = S.raffles.filter((r) => r.pinned === 'fixed').map((r) => r.id).sort((a, b) => a - b);
-  const tone = (r: Raffle) => (r.pinned === 'main' ? 'rf-main' : r.pinned === 'fixed' ? `rf-fix rf-fix${fixedIds.indexOf(r.id) % 3}` : '');
+  const tone = (r: Raffle) => (r.pinned === 'main' ? 'rf-main' : r.pinned === 'fixed' ? `rf-fix rf-fix${fixedIds.indexOf(r.id) % 4}` : '');
   const active = S.raffles.filter((r) => !r.ended_at).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? a.id - b.id : 0)), ended = S.raffles.filter((r) => r.ended_at);
   const rows = active.map((r) => {
     const drawn = r.draws.length > 0;
