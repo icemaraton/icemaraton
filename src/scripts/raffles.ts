@@ -102,7 +102,7 @@ function state(r: Raffle): string {
 function card(r: Raffle): string {
   const m = loggedIn ? mine.get(r.id) : undefined;
   const total = m ? m.tw + m.wheel + m.ext + (m.leg ?? 0) : 0;
-  const name = (w: Way) => (w.href ? `<a class="rf-link" href="${esc(w.href)}">${esc(w.label)}</a>` : `<span>${esc(w.label)}</span>`);
+  const name = (w: Way) => (w.href ? `<a class="rf-link" href="${esc(w.href)}" target="_blank" rel="noopener">${esc(w.label)}</a>` : `<span>${esc(w.label)}</span>`);
   const list = ways(r, m).map((w) => loggedIn
     ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
     : `<li>${name(w)}</li>`).join('');
