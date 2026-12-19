@@ -736,6 +736,7 @@ html.booting #page { visibility: hidden; }
 .rf-link { margin: -12px 0; padding: 12px 0; color: var(--ice); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .rf-link::after { content: ' ↗'; font-size: 0.85em; }
 .rf-link:hover { color: #F2F5FA; }
+.rf-post { color: #8C97A8; font-size: 0.9em; }
 .rf-link:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
 .rf-ways.plain li .rf-link { flex: 1 1 auto; }
 .rf-win { margin: 14px 0 0; font-size: 15px; color: #C9D2DF; }

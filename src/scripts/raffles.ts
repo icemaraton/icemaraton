@@ -79,7 +79,7 @@ async function refresh() {
   if (changed) render();
 }
 
-interface Way { label: string; n: number; href?: string; pre?: string }
+interface Way { label: string; n: number; href?: string; pre?: string; /** Grey words after the link (owner, 20 Dec 2026: where the rules are on Elodoku). */ post?: string }
 /** The outside list: Elodoku.com's homepage (owner, 20 Dec 2026; was /events from 18 Dec); label «Elodoku.com»; tagged like the sponsor links. */
 const ELODOKU = 'https://elodoku.com/?utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton';
 function ways(r: Raffle, m: Mine | undefined): Way[] {
@@ -90,7 +90,7 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   // The daily code raffle (migration 20270101360000): one chance per code typed since the last draw.
   if (r.rule === 'codes') w.push({ label: `Cod secret${r.sponsor ? ` ${r.sponsor}` : ''} pe stream`, n: m?.codes ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
-  if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'Elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
+  if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'Elodoku.com', post: ' (La categoria Events pe site se găsesc regulile)', n: m?.ext ?? 0, href: ELODOKU });
   return w;
 }
 
@@ -105,7 +105,7 @@ function state(r: Raffle): string {
 function card(r: Raffle): string {
   const m = loggedIn ? mine.get(r.id) : undefined;
   const total = m ? m.tw + m.wheel + m.ext + (m.leg ?? 0) + (m.codes ?? 0) : 0;
-  const name = (w: Way) => (w.href ? `<span>${esc(w.pre ?? '')}<a class="rf-link" href="${esc(w.href)}" target="_blank" rel="noopener">${esc(w.label)}</a></span>` : `<span>${esc(w.label)}</span>`);
+  const name = (w: Way) => (w.href ? `<span>${esc(w.pre ?? '')}<a class="rf-link" href="${esc(w.href)}" target="_blank" rel="noopener">${esc(w.label)}</a>${w.post ? `<small class="rf-post">${esc(w.post)}</small>` : ''}</span>` : `<span>${esc(w.label)}</span>`);
   const list = ways(r, m).map((w) => loggedIn
     ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
     : `<li>${name(w)}</li>`).join('');
