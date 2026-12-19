@@ -171,5 +171,6 @@ export const overlayPieces: { id: string; label: string; what: string; w: number
   { id: 'promo', label: 'Linia sponsorului', what: 'Un sponsor, la 10 minute.', w: 520, h: 60 },
   { id: 'sponsors', label: 'Sponsorii', what: 'Câte un sponsor, la 12 secunde.', w: 540, h: 200 },
   { id: 'top', label: 'Top 1', what: 'Locul 1: donații, subs dăruite, biți, ore în chat.', w: 360, h: 316 },
+  { id: 'trolls', label: 'Alerte troll', what: 'Sumele care pornesc o alertă. Doar informativ.', w: 270, h: 270 },
   { id: 'draw', label: 'Tragerea la sorți', what: 'Tombola și bingo. Are sunet.', w: 960, h: 540 },
 ];
