@@ -301,7 +301,7 @@ interface DiscordPost { id: string; name: string; login: string | null; body: st
 interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; links?: { t: string; u: string }[]; twitch_title?: string | null; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number; tickets?: number;
-  on_stream?: boolean; ended_at?: string | null;
+  on_stream?: boolean; ended_at?: string | null; reopened_at?: string | null;
   discord_channel?: string | null; discord_guild?: string | null; discord_error?: string | null; discord_read_at?: string | null;
   posts?: DiscordPost[] | null; posts_pending?: number;
   chances?: number; manual?: { id: number; name: string; n: number; source: string | null; by: string | null; at: string }[];
@@ -1634,7 +1634,7 @@ function tombolaHtml(): string {
       ${raffleSimHtml(r)}
       ${drawn ? `<p style="margin:10px 0 0">Câștigători: ${r.draws.map((d) => `<strong>${esc(d.login)}</strong> <span class="muted">(${when(d.drawn_at)}${d.given_at ? ', dat' : ''})</span>`).join(' · ')}</p>` : ''}
       <div class="row">
-        ${drawn && r.rule === 'discord' ? '' : `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>${drawn ? 'Trage încă un câștigător' : 'Trage la sorți'}</button>`}
+        ${drawn && r.rule === 'discord' && !r.reopened_at ? '' : `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>${drawn ? 'Trage încă un câștigător' : 'Trage la sorți'}</button>`}
         ${!r.entries_closed_at ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="0">Închide înscrierile</button>` : ''}
         ${r.entries_closed_at && !drawn ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="1">Redeschide înscrierile</button>` : ''}
         ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch && r.points_cost != null ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
@@ -1645,7 +1645,7 @@ function tombolaHtml(): string {
         ${!drawn && !r.pinned ? `<button class="btn-ghost btn-danger" data-act="raffleDel" data-id="${r.id}">Șterge</button>` : ''}
       </div></li>`;
   }).join('');
-  const endedRows = ended.map((r) => `<li><span class="grow"><strong>${esc(r.prize)}</strong>${r.sponsor ? ` <span class="muted">de la ${esc(r.sponsor)}</span>` : ''}<br><span class="muted">încheiată ${when(r.ended_at ?? null)}${r.draws.length ? ` · câștigători: ${r.draws.map((d) => esc(d.login)).join(', ')}` : ' · fără tragere'}</span></span><button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă dovezile</button></li>`).join('');
+  const endedRows = ended.map((r) => `<li><span class="grow"><strong>${esc(r.prize)}</strong>${r.sponsor ? ` <span class="muted">de la ${esc(r.sponsor)}</span>` : ''}<br><span class="muted">încheiată ${when(r.ended_at ?? null)}${r.draws.length ? ` · câștigători: ${r.draws.map((d) => esc(d.login)).join(', ')}` : ' · fără tragere'}</span></span><span class="pair"><button class="btn-ghost" data-act="raffleReopen" data-id="${r.id}">Redeschide</button><button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă dovezile</button></span></li>`).join('');
   return `<section class="card wide" id="tombola">
     <h2>Tombole ${tip(RAFFLE_HELP)}</h2>
     
@@ -2566,8 +2566,15 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   raffleEnd: (el) => {
     const r = S.raffles.find((x) => x.id === Number(el.dataset.id));
     if (!r) return;
-    if (!ask(`Închei tombola «${r.prize}»? Definitiv.`)) return;
+    if (!ask(`Închei tombola «${r.prize}»?`)) return;
     return call('mod_raffle_end', { p_id: r.id }, 'Tombola s-a încheiat.').then(() => void syncRewards());
+  },
+  // A winner who doesn't answer: reopen for another draw. Entries stay closed and all kept.
+  raffleReopen: (el) => {
+    const r = S.raffles.find((x) => x.id === Number(el.dataset.id));
+    if (!r) return;
+    if (!ask(`Redeschizi «${r.prize}» pentru încă o tragere?`)) return;
+    return call('mod_raffle_reopen', { p_id: r.id }, 'Redeschisă. Înscrierile rămân închise.');
   },
   raffleDraw: (el) => {
     const r = S.raffles.find((x) => x.id === Number(el.dataset.id));

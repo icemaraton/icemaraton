@@ -63,7 +63,7 @@ interface DemoRaffle {
   includeMods?: boolean; allowPast?: boolean; allowRepeat?: boolean;
   draws: { id: number; name: string; at: number; by: string; given: number | null; total: number; entrants?: string[]; shownAt?: number }[];
   /** On stream (one at a time) and ended (migration 20261221100000); when each entrant redeemed. */
-  onStream?: boolean; ended?: number | null; entryAt?: Record<string, number>;
+  onStream?: boolean; ended?: number | null; reopened?: number | null; entryAt?: Record<string, number>;
   /** Discord (migration 20261224100000): the channel and the posts (demo: sample posts, no images). */
   channel?: string | null; posts?: { id: string; name: string; body: string; at: number; status: 'pending' | 'approved' | 'rejected'; by: string | null }[];
   /** Manual entries (migration 20261229100000): names added on /mod, n chances each. */
@@ -702,7 +702,7 @@ export class DemoBackend {
         .map((p) => ({ id: p.id, name: p.name, login: p.name, body: p.body, image: null, at: iso(p.at), status: p.status, by: p.by })) : null,
       posts_pending: (r.posts ?? []).filter((p) => p.status === 'pending').length,
       points_cost: r.pointsCost ?? null, entries_closed_at: iso(r.entriesClosed ?? null), on_twitch: r.rule === 'points' && r.pointsCost != null && !r.entriesClosed, reward_error: null, entries: (r.entries ?? []).length, tickets: (r.tickets ?? []).length,
-      on_stream: !!r.onStream, ended_at: iso(r.ended ?? null),
+      on_stream: !!r.onStream, ended_at: iso(r.ended ?? null), reopened_at: iso(r.reopened ?? null),
       pool: new Set(this.raffleCanWin(s, r).map((n) => n.toLowerCase())).size, chances: this.raffleCanWin(s, r).length,
       manual: [...(r.manual ?? [])].sort((x, y) => x.id - y.id).map((m) => ({ id: m.id, name: m.name, n: m.n, source: m.source, by: m.by, at: iso(m.at) })),
       draws: r.draws.map((d) => ({ id: d.id, login: d.name, drawn_at: iso(d.at), drawn_by: d.by, given_at: iso(d.given), total: d.total })),
@@ -1601,6 +1601,12 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         r.ended ??= Date.now(); r.onStream = false; r.entriesClosed ??= Date.now();
+      });
+      case 'mod_raffle_reopen': return this.mutate((s) => {
+        const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
+        if (!r) return fail('no_raffle');
+        if (r.ended == null) return;
+        r.entriesClosed ??= r.ended; r.ended = null; r.reopened = Date.now();
       });
       case 'mod_prizes_due': return this.prizesDue(this.load());
       case 'mod_prize_given': return this.mutate((s) => {
