@@ -123,7 +123,7 @@ export interface DemoState {
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
   prizes: DemoPrize[];
   /** Secret codes shown on stream (newest first) and the viewer's claims. */
-  codes: { code: string; sponsor: string | null; shownAt: number; expiresAt: number; claims: number; mine: boolean; max?: number | null; screen?: number }[];
+  codes: { kind?: 'spin' | 'points'; code: string; sponsor: string | null; shownAt: number; expiresAt: number; claims: number; mine: boolean; max?: number | null; screen?: number }[];
   promo: { clicks: number; copies: number; doubleHours: number; donatedInHours: number };
   mods: string[];
   streamerConnected: boolean;
@@ -827,32 +827,40 @@ export class DemoBackend {
     try { return { ...d, ...JSON.parse(localStorage.getItem('icemaraton-demo-code-opts') ?? '{}') }; } catch { return d; }
   }
   set codeOpts(o) { try { localStorage.setItem('icemaraton-demo-code-opts', JSON.stringify(o)); } catch { /* storage blocked */ } }
-  codeShow(sponsor: string | null, minutes = 10) {
+  codeShow(sponsor: string | null, minutes = 10, kind: 'spin' | 'points' = 'spin', word: string | null = null) {
     return this.mutate((s) => {
       const o = this.codeOpts;
       const A = o.chars === 'digits' ? '0123456789' : o.chars === 'letters' ? 'ABCDEFGHJKLMNPQRSTUVWXYZ' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       const half = o.len >= 6 ? Math.floor(o.len / 2) : 0;
-      const code = Array.from({ length: o.len }, (_, i) => A[Math.floor(Math.random() * A.length)] + (i + 1 === half ? '-' : '')).join('');
+      const norm = (x: string) => x.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const w = word?.trim().toUpperCase() || '';
+      if (kind === 'points' && !sponsor?.trim()) fail('points_need_sponsor');
+      if (w && (norm(w).length < 4 || norm(w).length > 16)) fail('bad_word');
+      if (w && s.codes.some((c) => norm(c.code) === norm(w))) fail('code_used');
+      const code = w || Array.from({ length: o.len }, (_, i) => A[Math.floor(Math.random() * A.length)] + (i + 1 === half ? '-' : '')).join('');
       const now = Date.now();
-      s.codes.forEach((c) => { if (c.expiresAt > now) c.expiresAt = now; });
-      const c = { code, sponsor: sponsor?.trim() || null, shownAt: now, expiresAt: now + minutes * MIN, claims: 0, mine: false, max: o.max, screen: o.screen };
+      s.codes.forEach((c) => { if (c.expiresAt > now && (c.kind ?? 'spin') === kind) c.expiresAt = now; });
+      const c = { kind, code, sponsor: sponsor?.trim() || null, shownAt: now, expiresAt: now + minutes * MIN, claims: 0, mine: false, max: o.max, screen: o.screen };
       s.codes.unshift(c);
       s.codes = s.codes.slice(0, 20);
       return { code: c.code, sponsor: c.sponsor, expires_at: new Date(c.expiresAt).toISOString() };
     });
   }
   codeEnd() { this.mutate((s) => { const now = Date.now(); s.codes.forEach((c) => { if (c.expiresAt > now) c.expiresAt = now; }); }); }
-  claimCode(code: string): string | null {
+  claimCode(code: string): { kind: 'spin' | 'points'; sponsor: string | null; points?: number } {
     return this.mutate((s) => {
       if (s.viewer.state === 'out') fail('not_logged_in');
-      const norm = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const clean = (x: string) => x.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const norm = clean(code);
       const now = Date.now();
-      const c = s.codes.find((x) => x.code.replace(/-/g, '') === norm && x.shownAt <= now && x.expiresAt > now);
+      const c = s.codes.find((x) => clean(x.code) === norm && x.shownAt <= now && x.expiresAt > now);
       if (!c) fail('bad_code');
       if (c!.mine) fail('already_claimed');
       if (c!.max && c!.claims >= c!.max) fail('code_used_up');
-      c!.mine = true; c!.claims += 1; s.viewer.bonus += 1;
-      return c!.sponsor;
+      c!.mine = true; c!.claims += 1;
+      if (c!.kind === 'points') return { kind: 'points' as const, sponsor: c!.sponsor, points: s.codes.filter((x) => x.mine && x.kind === 'points' && x.sponsor === c!.sponsor).length };
+      s.viewer.bonus += 1;
+      return { kind: 'spin' as const, sponsor: c!.sponsor };
     });
   }
   setPrizes(list: { short_label: string; full_label: string; win_label?: string; sponsor?: string; is_win?: boolean; weight?: number | string; raffle_id?: number | null }[]) {
@@ -1104,9 +1112,12 @@ export class DemoBackend {
   viewerInfo() {
     const s = this.load();
     const r = this.currentRound(s);
+    const pts = new Map<string | null, number>();
+    if (s.viewer.state !== 'out') s.codes.filter((c) => c.mine && c.kind === 'points').forEach((c) => pts.set(c.sponsor, (pts.get(c.sponsor) ?? 0) + 1));
     return {
       state: s.viewer.state,
       name: s.viewer.name,
+      codePoints: [...pts].map(([sponsor, points]) => ({ sponsor, points })),
       ...(() => {
         const watched = s.viewer.period === wheelPeriod(Date.now()).key ? s.viewer.watched : 0;
         const out = s.viewer.state === 'out';
@@ -1365,7 +1376,7 @@ export class DemoBackend {
       suggestions: s.suggestions.filter((x) => x.status === 'pending').map((x) => ({ id: x.id, body: x.body, created_at: iso(x.at)!, viewers: { login: x.user, display_name: x.user } })),
       prizes: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ id: x.id, user_login: x.user, created_at: iso(x.at)!, prizes: { win_label: won(s, x).win, is_win: true } })),
       wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight, raffle_id: p.raffle ?? null })),
-      codes: s.codes.map((c) => ({ code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims, max: c.max ?? null, screen: c.screen })),
+      codes: s.codes.map((c, i) => ({ id: i, kind: c.kind ?? 'spin', code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims, max: c.max ?? null, screen: c.screen })),
       codeOpts: { ...this.codeOpts },
       overlayKey: 'demo',
       report: this.sponsorReport(),
@@ -1405,7 +1416,7 @@ export class DemoBackend {
           if (max !== null && max < 1) fail('bad_max');
           this.codeOpts = { chars: p.chars ?? 'mixed', len, minutes: Number(a.p_minutes) || 10, screen, max };
         }
-        return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10);
+        return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10, p?.kind === 'points' ? 'points' : 'spin', p?.word ?? null);
       }
       case 'mod_code_options': return { ...this.codeOpts };
       case 'mod_code_end': return this.codeEnd();

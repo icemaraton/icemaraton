@@ -31,6 +31,8 @@ export interface Me {
   raffleWon: { id: number; prize: string; sponsor: string | null } | null;
   /** Bonus spins from secret codes (included in `spins`). */
   bonusSpins: number;
+  /** Points per sponsor from «puncte» secret codes. */
+  codePoints: { sponsor: string | null; points: number }[];
   /** false when the viewer chose not to appear by name in public. */
   isPublic: boolean;
   /** What this viewer added in total. */
@@ -365,6 +367,7 @@ export class Live {
       bingoWon: !!m.bingoWon,
       raffleWon: m.raffleWon ? { id: Number(m.raffleWon.id), prize: String(m.raffleWon.prize ?? ''), sponsor: m.raffleWon.sponsor ?? null } : null,
       bonusSpins: m.bonusSpins ?? 0,
+      codePoints: Array.isArray(m.codePoints) ? m.codePoints.map((x: Json) => ({ sponsor: x.sponsor ?? null, points: Number(x.points) || 0 })) : [],
       isPublic: m.public !== false,
       mine: {
         seconds: Number(m.mine?.seconds) || 0, subs: Number(m.mine?.subs) || 0, gifts: Number(m.mine?.gifts) || 0,
@@ -406,8 +409,8 @@ export class Live {
     return data[0];
   }
 
-  /** Secret code from the stream → 1 bonus spin. Throws with the error code. */
-  async claimCode(code: string): Promise<{ sponsor: string | null; bonus_spins: number }> {
+  /** Secret code from the stream → 1 bonus spin, or 1 point for its sponsor. Throws with the error code. */
+  async claimCode(code: string): Promise<{ kind?: 'spin' | 'points'; sponsor: string | null; bonus_spins?: number; points?: number }> {
     const { data, error } = await (await this.raw()).rpc('claim_code', { p_code: code });
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
@@ -424,7 +427,7 @@ export class Live {
 
   /** The OBS overlay's current secret code (private key from /mod). */
   overlayCode(key: string) {
-    return this.anon<{ code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null }[]>('overlay_code', { p_key: key });
+    return this.anon<{ code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null; kind?: 'spin' | 'points' }[]>('overlay_code', { p_key: key });
   }
 
   /** Count a sponsor click / code copy (no personal data). */

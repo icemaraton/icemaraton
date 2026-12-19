@@ -31,6 +31,8 @@ export interface State {
   spunNow: boolean;
   /** Bonus spins from secret codes (already counted in `spins`), and the code being typed. */
   bonusSpins: number;
+  /** Points per sponsor from «puncte» secret codes. */
+  codePoints: { sponsor: string | null; points: number }[];
   codeInput: string;
   menu: boolean;
   tab: BoardTab;
@@ -69,6 +71,12 @@ export interface State {
   connFailures: number;
 }
 
+/** «Ai 3 puncte ASUS ROG.» from the viewer's «puncte» codes; '' when none. */
+const pointsLine = (list: { sponsor: string | null; points: number }[]): string => {
+  const has = list.filter((x) => x.points > 0);
+  return has.length ? `Ai ${has.map((x) => `${x.points === 1 ? '1 punct' : `${x.points} puncte`}${x.sponsor ? ` ${x.sponsor}` : ''}`).join(' · ')}.` : '';
+};
+
 export function initialState(): State {
   return {
     demo: false,
@@ -83,6 +91,7 @@ export function initialState(): State {
     watchedNow: 0,
     spunNow: false,
     bonusSpins: 0,
+    codePoints: [],
     codeInput: '',
     menu: false,
     tab: 'donations',
@@ -601,7 +610,9 @@ export function derive(s: State, d: SiteData) {
       : s.spunNow ? `Revino la ${period.ends}` : 'Mai stai puțin!',
     bonusText: s.bonusSpins > 0 ? `Ai ${s.bonusSpins === 1 ? '1 rotire bonus' : s.bonusSpins + ' rotiri bonus'} din coduri secrete.` : '',
     hasBonus: s.bonusSpins > 0,
-    codeLen: s.codeInput.replace(/[^A-Za-z0-9]/g, '').length,
+    pointsText: pointsLine(s.codePoints),
+    hasPoints: !!pointsLine(s.codePoints),
+    codeLen: s.codeInput.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').length,
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
     resultTitle: hasResult && res !== null ? (isLose ? 'Data viitoare!' : 'Ai câștigat: ' + (d.prizes[res]?.[1] ?? '')) : '',

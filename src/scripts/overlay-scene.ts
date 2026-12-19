@@ -522,16 +522,32 @@ function wheelMoment(user: string, prize: string, sponsor: string | null) {
 const emoteSrc = document.getElementById('ov-assets')?.dataset.emote ?? '';
 
 // ---- Secret code (calm panel) ----------------------------------------------------------
+// Two kinds (19 Dec 2026): «rotire» (bonus spin) and «puncte» (a point for a sponsor); the header
+// says which. A code leaves after its screen time and never comes back (one of each kind can be live).
 let shownCode = '';
+/** A word up to 16 characters: shrink the big code until it fits its box. */
+function fitCode(t: HTMLElement | null) {
+  if (!t) return;
+  t.style.fontSize = '';
+  const full = parseFloat(getComputedStyle(t).fontSize);
+  if (t.scrollWidth > t.clientWidth) t.style.fontSize = `${Math.floor(full * t.clientWidth / t.scrollWidth)}px`;
+}
+const seenCodes = new Set<string>();
 let codeTimer: number | undefined;
-function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null } | null) {
+function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null; kind?: 'spin' | 'points' } | null) {
   const el = $('.ov-code');
   if (!show.has('code')) return;
   if (!c) { if (shownCode && !shownCode.startsWith('TEST')) { el.classList.remove('show'); shownCode = ''; } return; }
-  if (c.code === shownCode) return;
+  if (c.code === shownCode || seenCodes.has(c.code)) return;
   shownCode = c.code;
+  seenCodes.add(c.code);
   const end = Date.parse(c.expires_at);
-  el.innerHTML = `<p class="cd-head"><span>COD SECRET · ROTIRE BONUS</span><span data-cleft></span></p><p class="cd-code">${esc(c.code)}</p><p class="cd-sub">Scrie-l pe site, la Roata lui Lucky${c.sponsor ? ` · oferit de <strong>${esc(c.sponsor.toUpperCase())}</strong>` : ''}</p>`;
+  const sp = c.sponsor ? esc(c.sponsor.toUpperCase()) : '';
+  const head = c.kind === 'points' ? `PUNCTE${sp ? ` ${sp}` : ''}` : 'ROTIRE BONUS';
+  const sub = c.kind === 'points' ? 'Scrie-l pe site, la Roata lui Lucky · +1 punct'
+    : `Scrie-l pe site, la Roata lui Lucky${sp ? ` · oferit de <strong>${sp}</strong>` : ''}`;
+  el.innerHTML = `<p class="cd-head"><span>COD SECRET · ${head}</span><span data-cleft></span></p><p class="cd-code" style="white-space:nowrap">${esc(c.code)}</p><p class="cd-sub">${sub}</p>`;
+  fitCode(el.querySelector<HTMLElement>('.cd-code'));
   el.classList.add('show');
   clearInterval(codeTimer);
   const tick = () => {
@@ -781,7 +797,7 @@ if (params.has('demo')) {
       api.raffleDemoTick();   // demo: sample viewers keep entering the raffle on stream
       data = api.toSiteData();
       const cc = api.currentCode();
-      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString(), screen_secs: cc.screen ?? null } : null);
+      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString(), screen_secs: cc.screen ?? null, kind: cc.kind } : null);
       queueEvents(api.state.events.filter((e) => lastId === null || e.id > lastId).reverse().map(tickerItem), lastId === null);
       onData(first);
       first = false;

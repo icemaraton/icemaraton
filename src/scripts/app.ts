@@ -386,7 +386,7 @@ function checkLegends(d: SiteData) {
 function applyMe(me: Me | null) {
   window.dispatchEvent(new CustomEvent('ice:me', { detail: me ? { name: me.name, login: null } : null }));
   if (!me) {
-    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
+    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
   }
   set({
@@ -395,7 +395,7 @@ function applyMe(me: Me | null) {
     mine: me.mine, loyalty: me.loyalty,
     // Don't let a refresh jump the counter while the wheel is still turning.
     ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
-    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins,
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints,
   });
   thankFor(me.lastEvent);
   raffleNotice(me.raffleWon);
@@ -440,7 +440,7 @@ function demoSync(first = false) {
     ...(state.bingoSaved?.join() === me.bingoSaved?.join() ? {} : withSaved(me.bingoSaved)),
     viewer: me.state, viewerName: me.name, myVote: me.myVote, bingoWon: me.bingoWon,
     mine: me.state === 'out' ? null : me.mine, loyalty: me.state === 'out' ? null : me.loyalty,
-    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins,
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints,
     ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
   };
   raffleNotice(me.raffleWon);
@@ -666,19 +666,20 @@ const actions: Record<string, (arg: string, el: HTMLElement) => void> = {
   claimCode: () => {
     if (state.viewer === 'out') { actions.login('', document.body); return; }
     const code = state.codeInput.trim();
-    if (code.replace(/[^A-Za-z0-9]/g, '').length < 4) { document.getElementById('secret-code')?.focus(); return; }
-    const done = (sponsor: string | null) => {
+    if (code.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').length < 4) { document.getElementById('secret-code')?.focus(); return; }
+    const done = (r: { kind?: string; sponsor: string | null; points?: number }) => {
       set({ codeInput: '' });
       const field = document.getElementById('secret-code') as HTMLInputElement | null;
       if (field) field.value = '';
-      info('Cod secret', `Ai primit o rotire bonus${sponsor ? ` de la ${sponsor}` : ''}! Învârte roata.`);
+      if (r.kind === 'points') info('Cod secret', `+1 punct${r.sponsor ? ` ${r.sponsor}` : ''}. Ai ${r.points === 1 ? '1 punct' : `${r.points ?? 1} puncte`}.`);
+      else info('Cod secret', `Ai primit o rotire bonus${r.sponsor ? ` de la ${r.sponsor}` : ''}! Învârte roata.`);
     };
     if (demo) {
       try { done(demoApi!.claimCode(code)); } catch (err) { fail(err); }
       return;
     }
     if (!live) return;
-    once('code', () => live!.claimCode(code))?.then((r) => done(r.sponsor)).catch(fail);
+    once('code', () => live!.claimCode(code))?.then((r) => done(r)).catch(fail);
   },
 
   // Demo panel (?demo): viewer and stream state, fake Twitch events.
@@ -702,7 +703,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLTextAreaElement;
   if (el.dataset?.input === 'suggestion') set({ suggestion: el.value.slice(0, 140) });
-  if (el.dataset?.input === 'codeInput') set({ codeInput: el.value.slice(0, 16) });
+  if (el.dataset?.input === 'codeInput') set({ codeInput: el.value.slice(0, 24) });
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.target as HTMLElement).dataset?.input === 'codeInput') { e.preventDefault(); actions.claimCode('', e.target as HTMLElement); }

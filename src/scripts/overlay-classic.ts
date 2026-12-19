@@ -72,11 +72,16 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const codeEl = document.querySelector<HTMLElement>('[data-code]')!;
 let shownCode = '';
 let codeTimer: number | undefined;
-function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null } | null) {
+const seenCodes = new Set<string>();
+function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null; kind?: 'spin' | 'points' } | null) {
   if (!c) { if (shownCode) { codeEl.classList.remove('show'); shownCode = ''; } return; }
-  if (c.code === shownCode) return;
+  if (c.code === shownCode || seenCodes.has(c.code)) return;
   shownCode = c.code;
-  codeEl.innerHTML = `COD SECRET<span class="code">${esc(c.code)}</span><small>Scrie-l pe ${esc(location.host)} pentru o rotire bonus${c.sponsor ? ` · oferit de ${esc(c.sponsor)}` : ''}</small>`;
+  seenCodes.add(c.code);
+  const what = c.kind === 'points' ? `pentru un punct${c.sponsor ? ` ${esc(c.sponsor)}` : ''}` : `pentru o rotire bonus${c.sponsor ? ` · oferit de ${esc(c.sponsor)}` : ''}`;
+  codeEl.innerHTML = `COD SECRET<span class="code" style="white-space:nowrap">${esc(c.code)}</span><small>Scrie-l pe ${esc(location.host)} ${what}</small>`;
+  const big = codeEl.querySelector<HTMLElement>('.code');
+  if (big && big.scrollWidth > big.clientWidth) big.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(big).fontSize) * big.clientWidth / big.scrollWidth)}px`;
   codeEl.classList.add('show');
   clearTimeout(codeTimer);
   const left = Math.max(5_000, Math.min(screenSecs(c) * 1000, Date.parse(c.expires_at) - Date.now()));
@@ -175,7 +180,7 @@ if (params.has('demo')) {
       data = api.toSiteData();
       checkWin(firstSync); firstSync = false;
       const cc = api.currentCode();
-      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString(), screen_secs: cc.screen ?? null } : null);
+      showCode(cc ? { code: cc.code, sponsor: cc.sponsor, expires_at: new Date(cc.expiresAt).toISOString(), screen_secs: cc.screen ?? null, kind: cc.kind } : null);
       // Every event newer than the mark, straight from the demo state (not just the 12 in the ticker).
       queueEvents(api.state.events.filter((e) => lastId === null || e.id > lastId).reverse().map(tickerItem), lastId === null);
       checkLegends();
