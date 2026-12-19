@@ -193,19 +193,36 @@ function drawClock(target: number, state: string) {
   shown = target; shownAt = Date.now();
 }
 
-// The band's rotating line: what matters in this state, then where to go.
-const GOODS = 'VOT · ROATĂ · BINGO';
+// The band's rotating line: what matters in this state, then the marathon's money goal
+// (owner, 19 Dec 2026: «how much he earned from 0 to 5000 euros», in place of VOT · ROATĂ · BINGO,
+// then «a bit bigger and like an indicator»): a bar with the raised euros over the target.
+// The target is the last milestone, so it follows the list edited on /mod.
+type Tick = string | { goal: true; raised: number; target: number };
+const goalOf = (d: SiteData): Tick => ({ goal: true, raised: Math.floor(d.raisedNum), target: Math.max(0, ...d.goals.map((g) => g.threshold)) });
+const tickKey = (t: Tick) => (typeof t === 'string' ? t : 'goal');
+function fillGoal(el: HTMLElement, t: Extract<Tick, object>) {
+  const pct = t.target > 0 ? Math.min(1, t.raised / t.target) : 0;
+  if (!el.firstChild) {
+    el.innerHTML = '<span class="tk-l">STRÂNS</span><i class="tk-bar"><i></i></i><b class="tk-v"></b><span class="tk-of"></span>';
+  }
+  el.querySelector<HTMLElement>('.tk-bar')!.style.display = t.target > 0 ? '' : 'none';
+  el.querySelector<HTMLElement>('.tk-bar > i')!.style.transform = `scaleX(${pct})`;
+  el.querySelector('.tk-v')!.textContent = fmtInt(t.raised);
+  el.querySelector('.tk-of')!.textContent = t.target > 0 ? `/ ${fmtInt(t.target)} €` : '€';
+}
 let tickState = '';
 let tickI = 0;
-let tickLines: () => string[] = () => [GOODS];
-function showTick(text: string) {
+let tickLines: () => Tick[] = () => [];
+function showTick(t: Tick) {
   const box = $('[data-tick]');
-  const cur = box.querySelector('span:not(.out)');
-  if (cur?.textContent === text) return;
+  const cur = box.querySelector<HTMLElement>('span.tk:not(.out)');
+  if (cur?.dataset.k === tickKey(t)) { if (typeof t !== 'string') fillGoal(cur, t); return; }
   box.querySelectorAll('span.out').forEach((x) => x.remove());
-  if (cur) { cur.className = 'out'; setTimeout(() => cur.remove(), 420); }
+  if (cur) { cur.classList.replace('in', 'out') || cur.classList.add('out'); setTimeout(() => cur.remove(), 420); }
   const sp = document.createElement('span');
-  sp.textContent = text; sp.className = calm || !cur ? '' : 'in';
+  sp.dataset.k = tickKey(t);
+  sp.className = `tk${typeof t === 'string' ? '' : ' tk-goal'}${calm || !cur ? '' : ' in'}`;
+  if (typeof t === 'string') sp.textContent = t; else fillGoal(sp, t);
   box.append(sp);
 }
 setInterval(() => { const l = tickLines(); if (l.length > 1) { tickI = (tickI + 1) % l.length; showTick(l[tickI]); } }, 8000);
@@ -265,6 +282,7 @@ function drawTimer(v: ReturnType<typeof derive>, view: SiteData) {
   drawClock(Number(v.dd) * 86400 + Number(v.hh) * 3600 + Number(v.mm) * 60 + Number(v.ss), state);
   // Band lines for this state (read fresh at every rotation, so «ÎNCĂ 41 MIN» stays current).
   const t = view;
+  const GOODS = goalOf(view);
   const when = (ms: number) => (dayBuc(ms) === dayBuc(Date.now()) ? `LA ${hmBuc(ms)}` : `PE ${dayBuc(ms).toUpperCase()} · ${hmBuc(ms)}`);
   tickLines = () => {
     if (state === 'frozen' && t.pausedUntil) return [`PÂNĂ ${when(t.pausedUntil)}`, 'SUBS ȘI DONAȚIILE ADAUGĂ TIMP', GOODS];

@@ -190,10 +190,21 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .tm-site { flex: none; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 16px; line-height: 1; color: #FFFFFF; }
       .tm-site b { font-weight: 900; color: var(--ice); }
       .tm-tick { position: relative; flex: 1 1 auto; height: 22px; overflow: hidden; text-align: right; }
-      .tm-tick span { position: absolute; right: 0; top: 0; line-height: 22px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .14em; color: #AEB8C7; white-space: nowrap; }
-      .tm-tick span.in { animation: tkin .5s cubic-bezier(.2, .9, .3, 1.1) both; }
-      .tm-tick span.out { animation: tkout .4s ease-in forwards; }
+      .tm-tick > span { position: absolute; right: 0; top: 0; line-height: 22px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .14em; color: #AEB8C7; white-space: nowrap; }
+      .tm-tick > span.in { animation: tkin .5s cubic-bezier(.2, .9, .3, 1.1) both; }
+      .tm-tick > span.out { animation: tkout .4s ease-in forwards; }
       @keyframes tkin { from { transform: translateY(100%); opacity: 0; } }
+      /* the money goal (raised / target, the last milestone): a bar and bigger numbers */
+      .tm-tick > .tk-goal { display: flex; align-items: center; gap: 7px; height: 22px; overflow: visible; }
+      .tk-goal .tk-l { font-size: 10px; letter-spacing: .16em; color: #8C97A8; }
+      .tk-goal .tk-bar { position: relative; display: block; width: 64px; height: 7px; background: #1A2230; box-shadow: inset 0 0 0 1px #2A3B52; transform: skewX(-12deg); overflow: hidden; }
+      .tk-goal .tk-bar > i { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, #1E6BFF, var(--ice) 70%, #FFFFFF); transition: transform 1.2s cubic-bezier(.2, .8, .3, 1); }
+      .tk-goal .tk-v { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 17px; letter-spacing: .02em; line-height: 1; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+      .tk-goal .tk-of { margin-left: -3px; font-size: 12px; letter-spacing: .06em; color: #AEB8C7; font-variant-numeric: tabular-nums; }
+      .ov-timer[data-state="frozen"] .tk-goal .tk-of, .ov-timer[data-state="frozen"] .tk-goal .tk-l { color: #DFF6FF; }
+      .ov-timer[data-state="double"] .tk-goal .tk-bar > i { background: linear-gradient(90deg, #FF6A1A, #FFB347 70%, #FFF1D6); }
+      .ov-timer[data-state="double"] .tk-goal .tk-of, .ov-timer[data-state="double"] .tk-goal .tk-l { color: #FFE0C2; }
+      .calm .tk-goal .tk-bar > i { transition: none; }
       @keyframes tkout { to { transform: translateY(-100%); opacity: 0; } }
 
       /* Time added, as one clear moment (~2.2 s): the clock dims, «TIMP ADĂUGAT +1:15:00» grows in
@@ -246,7 +257,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-timer[data-state="frozen"] .tm-sep::before, .ov-timer[data-state="frozen"] .tm-sep::after { background: #DFF6FF; }
       .ov-timer[data-state="frozen"] .tm-tag { background: #DFF6FF; color: #04101A; }
             .ov-timer[data-state="frozen"] .tm-url { background: rgba(223, 246, 255, .11); border-top-color: rgba(191, 233, 255, .45); }
-      .ov-timer[data-state="frozen"] .tm-site b, .ov-timer[data-state="frozen"] .tm-tick span { color: #DFF6FF; }
+      .ov-timer[data-state="frozen"] .tm-site b, .ov-timer[data-state="frozen"] .tm-tick > span { color: #DFF6FF; }
       /* freezing: frost creeps in from both sides, icicles drop, the digits flash white */
       .ov-timer.enter-frozen .tm-frost { animation: tmfrostin 1.4s cubic-bezier(.3, .7, .3, 1) both; }
       @keyframes tmfrostin { 0% { opacity: 0; clip-path: inset(0 50% 0 50%); } 30% { opacity: 1; } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
@@ -291,7 +302,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-timer[data-state="double"] .tm-sweep { display: none; }
       .ov-timer[data-state="double"] .tm-url { background: rgba(255, 106, 26, .14); border-top-color: rgba(255, 138, 31, .5); }
       .ov-timer[data-state="double"] .tm-site b { color: #FFB547; }
-      .ov-timer[data-state="double"] .tm-tick span { color: #FFE0C2; }
+      .ov-timer[data-state="double"] .tm-tick > span { color: #FFE0C2; }
       /* entering Ora dublă: the fire grows in from below, once */
       .ov-timer.enter-double .tm-fire { animation: tmignite 1.6s cubic-bezier(.3, .7, .3, 1) both; }
       @keyframes tmignite { 0% { opacity: 0; transform: translateY(18px) scaleY(.4); } 100% { opacity: 1; transform: none; } }
