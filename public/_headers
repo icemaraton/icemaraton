@@ -11,3 +11,9 @@
 # Font file names never change between deploys, so a long cache is safe.
 /fonts/*
   Cache-Control: public, max-age=2592000
+
+# No other site may load these pages in a frame (clickjacking on /mod; security review, 19 Dec 2026).
+# OBS opens the overlays as their own page, and /sponsori and /prezentare frame only this site.
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN

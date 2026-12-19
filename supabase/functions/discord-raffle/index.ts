@@ -198,9 +198,12 @@ function watched(live: string[], seen: Message[], full: boolean) {
   return changes;
 }
 
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 /** One image and some text, nothing else. */
 function imagesOf(m: Message) {
-  return (m.attachments ?? []).filter((a) => (a.content_type ?? '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(a.filename ?? ''));
+  // PNG, JPEG, GIF and WebP only: an SVG can carry script (security review, 19 Dec 2026).
+  return (m.attachments ?? []).filter((a) => IMAGE_TYPES.includes((a.content_type ?? '').split(';')[0].trim().toLowerCase())
+    || (!a.content_type && /\.(png|jpe?g|webp|gif)$/i.test(a.filename ?? '')));
 }
 function isValid(m: Message) {
   return (m.content ?? '').trim().length > 0 && imagesOf(m).length === 1 && (m.attachments ?? []).length === 1;
@@ -253,7 +256,7 @@ async function copyImage(db: ReturnType<typeof admin>, raffle: number, messageId
   let res: Response | null = null;
   for (const url of [sized, a.url].filter(Boolean) as string[]) {
     const r = await fetch(url).catch(() => null);
-    if (r?.ok && (r.headers.get('content-type') ?? '').startsWith('image/')) { res = r; break; }
+    if (r?.ok && IMAGE_TYPES.includes((r.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase())) { res = r; break; }
   }
   if (!res) return null;
   const type = (res.headers.get('content-type') ?? 'image/webp').split(';')[0];

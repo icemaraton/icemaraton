@@ -88,7 +88,11 @@ export function proofCsv(p: Proof): string {
     }
     out.push([at, what, WHERE[l.tbl] ?? l.tbl, l.tbl === 'raffles' || l.tbl === 'bingo_settings' || l.tbl === 'bingo_items' ? '' : who(r), chances, l.by ?? '', detail]);
   }
-  const cell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  // A value starting with = + - @ would be a live formula in Excel: make it text (security review, 19 Dec 2026).
+  const cell = (v: string) => {
+    const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   return '\uFEFF' + out.map((row) => row.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
