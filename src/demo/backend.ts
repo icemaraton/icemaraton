@@ -7,6 +7,7 @@
 // the presentation page (/prezentare/) all show the same subathon at once,
 // in separate tabs or side by side. Nothing here touches the real database.
 
+import { pickKind, pickOptions } from '../data/lol';
 import challengesJson from '../../data/challenges.json';
 import { defaultGoals, defaultPrizes, popSlots, prizeColors } from '../data/content';
 import { bingoLines } from '../lib/bingo';
@@ -40,7 +41,7 @@ interface DemoChallenge {
 }
 interface DemoRound { id: number; number: number; opensAt: number; closesAt: number; winnerId: number | null; items: { challengeId: number; votes: number }[] }
 /** A spin keeps its prize (migration 20261230100000): slices can be removed or moved later. */
-interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean; label?: string; sponsor?: string | null; isWin?: boolean }
+interface DemoSpin { id: number; user: string; prize: number; at: number; fulfilled: boolean; label?: string; sponsor?: string | null; isWin?: boolean; pick?: string | null }
 type DemoPrize = { short: string; full: string; win: string; sponsor: string | null; isWin: boolean; weight: number; raffle?: number | null };
 const spinPrize = (p: DemoPrize | undefined) => ({ label: p?.win ?? '', sponsor: p?.sponsor ?? null, isWin: !!p?.isWin });
 /** What a spin won: its own copy, or (sample spins) the slice at its position. */
@@ -94,7 +95,7 @@ export interface DemoState {
   rehearsal?: import('../data/types').Rehearsal | null;
   /** «Donează și alegi»: the price list and the requests (same rules as public.donation_tasks / _queue). */
   tasksMenu?: { price: number; title: string }[];
-  taskQueue?: { id: number; price: number; title: string; name: string; at: number; done: boolean }[];
+  taskQueue?: { id: number; price: number; title: string; name: string; at: number; done: boolean; note?: string | null }[];
   /** «Camera de control» background photo (a small data URL in the demo). */
   sceneBg?: string | null;
   /** /mod autopilot settings, the plan, Discord alerts and the shared checklist (demo: nothing runs or is sent). */
@@ -808,8 +809,8 @@ export class DemoBackend {
 
   prizesDue(s: DemoState) {
     const iso = (ms: number) => new Date(ms).toISOString();
-    const due: { kind: string; id: number; login: string; prize: string; sponsor: string | null; at: string }[] = [
-      ...s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ kind: 'roata', id: x.id, login: x.user, prize: won(s, x).win, sponsor: won(s, x).sponsor, at: iso(x.at) })),
+    const due: { kind: string; id: number; login: string; prize: string; sponsor: string | null; at: string; pick?: string | null }[] = [
+      ...s.spins.filter((x) => !x.fulfilled && won(s, x).isWin).map((x) => ({ kind: 'roata', id: x.id, login: x.user, prize: won(s, x).win, sponsor: won(s, x).sponsor, at: iso(x.at), pick: x.pick ?? null })),
       ...s.bingo.draws.map((login, i) => ({ login, i })).filter((d) => !(s.bingo.given ?? []).includes(d.login))
         .map((d) => ({ kind: 'bingo', id: d.i, login: d.login, prize: s.bingo.prize, sponsor: s.bingo.prizeSponsor ?? null, at: iso(Date.now()) })),
       ...(s.raffles ?? []).flatMap((r) => r.draws.filter((d) => !d.given).map((d) => ({ kind: 'tombola', id: d.id, login: d.name, prize: r.prize, sponsor: r.sponsor, at: iso(d.at) }))),
@@ -965,6 +966,20 @@ export class DemoBackend {
   // ---- The demo viewer (what a logged-in visitor does) ----------------------
 
   setViewer(state: Viewer) { this.mutate((s) => { s.viewer.state = state; }); }
+
+  /** Same checks as public.wheel_pick: own unfulfilled win, a name from the list. */
+  wheelPick(spinId: number, pick: string) {
+    this.mutate((s) => {
+      const x = s.spins.find((y) => y.id === spinId && y.user === s.viewer.name);
+      if (!x || s.viewer.state === 'out') fail('no_spin');
+      const k = pickKind(won(s, x!).win);
+      if (!k || !won(s, x!).isWin) fail('no_pick_needed');
+      if (x!.fulfilled) fail('pick_closed');
+      const n = pickOptions(k!).find((o) => o.toLowerCase() === pick.trim().toLowerCase());
+      if (!n) fail('bad_pick');
+      x!.pick = n;
+    });
+  }
 
   castVote(challengeId: number) {
     this.mutate((s) => {
@@ -1125,6 +1140,8 @@ export class DemoBackend {
       state: s.viewer.state,
       name: s.viewer.name,
       codePoints: [...pts].map(([sponsor, points]) => ({ sponsor, points })),
+      picks: s.viewer.state === 'out' ? [] : s.spins.filter((x) => x.user === s.viewer.name && !x.fulfilled && won(s, x).isWin && pickKind(won(s, x).win))
+        .map((x) => ({ id: x.id, kind: pickKind(won(s, x).win)!, label: won(s, x).win, pick: x.pick ?? null })),
       ...(() => {
         const watched = s.viewer.period === wheelPeriod(Date.now()).key ? s.viewer.watched : 0;
         const out = s.viewer.state === 'out';
@@ -1244,7 +1261,8 @@ export class DemoBackend {
       smallDonation: s.smallDonation ?? 10,
       rehearsal: s.rehearsal ?? null,
       scene: { bg: s.sceneBg ?? null },
-      tasks: { menu: demoTasksMenu(s), queue: (s.taskQueue ?? []).filter((q) => !q.done).slice(0, 40).map(({ done: _d, ...q }) => q), pending: (s.taskQueue ?? []).filter((q) => !q.done).length },
+      tasks: { menu: demoTasksMenu(s), queue: (s.taskQueue ?? []).filter((q) => !q.done).slice(0, 40).map(({ done: _d, ...q }) => q), pending: (s.taskQueue ?? []).filter((q) => !q.done).length,
+        wheel: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin && pickKind(won(s, x).win)).slice(0, 20).map((x) => ({ id: x.id, title: won(s, x).win, name: x.user, at: x.at, note: x.pick ?? null })) },
       sponsors: this.publicSponsors(s),
       advent: s.advent ?? [],
       // The showcase runs on today's clock but labels the calendar with the real dates (20 Dec, 12:00 RO).
@@ -1686,6 +1704,13 @@ export class DemoBackend {
         if (items.length > 8 || items.some((x) => !(x.price > 0 && x.price <= 10000) || !x.title || x.title.length > 60)) fail('bad_tasks');
         if (new Set(items.map((x) => x.price)).size !== items.length) fail('duplicate_price');
         s.tasksMenu = items;
+      });
+      case 'mod_task_note': return this.mutate((s) => {
+        const q = (s.taskQueue ?? []).find((x) => x.id === Number(a.p_id));
+        if (!q) fail('no_task');
+        const n = String(a.p_note ?? '').replace(/\s+/g, ' ').trim();
+        if (n.length > 60) fail('note_too_long');
+        q!.note = n || null;
       });
       case 'mod_task_done': return this.mutate((s) => {
         const q = (s.taskQueue ?? []).find((x) => x.id === Number(a.p_id));

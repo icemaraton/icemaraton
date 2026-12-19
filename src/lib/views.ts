@@ -5,6 +5,7 @@
 // Every value from data goes through esc(): in phase 2 usernames and titles
 // come from Twitch and the backend.
 
+import { pickOptions } from '../data/lol';
 import type { Vals } from './derive';
 import { brandColor, monoDigits, safeUrl } from './format';
 import { badgeDefs, badgeIcons, PRISM, rankColors, tierColors } from '../data/content';
@@ -188,6 +189,22 @@ function wheelPrizes(v: Vals): string {
 </div>`,
     )
     .join('');
+}
+
+/** Wheel «Alege campion» / «Alege linie» wins: the winner picks from a fixed list (no free text). */
+function wheelPicks(v: Vals): string {
+  return v.picks.map((p) => {
+    const what = p.kind === 'line' ? 'linia' : 'campionul';
+    const opts = pickOptions(p.kind).map((o) => `<option${o === p.pick ? ' selected' : ''}>${esc(o)}</option>`).join('');
+    return `<div style="margin-top: 12px; padding: 12px 14px; border: 2px solid var(--ice)">
+<label for="pick-${p.id}" style="display: block; font-family: ${COND}; font-weight: 900; font-style: italic; font-size: 20px; text-transform: uppercase">${p.pick ? `Ai ales: ${esc(p.pick)}` : `Alege ${what}`}</label>
+<p style="margin: 2px 0 0; font-size: 14px; color: #AEB8C7">${esc(p.label)} · apare pe stream.</p>
+<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px">
+<select id="pick-${p.id}" class="field" style="flex: 1 1 160px; min-width: 0; min-height: 46px; padding: 0 10px; font-size: 16px">${p.pick ? '' : `<option value="" selected disabled>Alege…</option>`}${opts}</select>
+<button type="button" class="btn-primary" data-action="wheelPick" data-arg="${p.id}" style="min-height: 46px; padding: 0 18px; font-family: ${COND}; font-weight: 800; font-size: 18px; text-transform: uppercase">${p.pick ? 'Schimbă' : 'Trimite'}</button>
+</div>
+</div>`;
+  }).join('');
 }
 
 function recentWins(v: Vals): string {
@@ -471,6 +488,7 @@ export const views = {
   upNext,
   completed,
   wheelPrizes,
+  wheelPicks,
   recentWins,
   legends,
   todayFeed,

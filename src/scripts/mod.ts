@@ -118,6 +118,7 @@ const errors: Record<string, string> = {
   bad_tasks: 'Max. 8 sarcini, sumă până la 10.000 €, text până la 60.',
   duplicate_price: 'Două sarcini au aceeași sumă.',
   no_task: 'Deja bifată.',
+  note_too_long: 'Maxim 60 de caractere.',
   bad_scene_photo: 'Încarcă fotografia de aici.',
   test_while_live: 'Testul merge doar înainte de start.',
   test_too_close: 'Prea aproape de start.',
@@ -296,7 +297,7 @@ const toLocal = (iso: string | null) => {
 };
 
 // ---- State ----
-interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string }
+interface DueItem { kind: 'roata' | 'bingo' | 'tombola'; id: number; login: string; prize: string | null; sponsor: string | null; at: string; pick?: string | null }
 interface DiscordPost { id: string; name: string; login: string | null; body: string | null; image: string | null; at: string; status: 'pending' | 'approved' | 'rejected'; by: string | null; edited?: string | null }
 interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; links?: { t: string; u: string }[]; twitch_title?: string | null; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends' | 'codes'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
@@ -1189,6 +1190,9 @@ function extendHtml(t: Record<string, any>): string {
 
 // «Donează și alegi»: one donation of exactly a listed amount = that task, with the donor's name.
 // The requests wait here until a moderator ticks «Făcută»; the list is edited below them.
+/** What the donor picked (owner, 20 Dec 2026: e.g. the champion they said in chat); shown on the OBS box. */
+const taskNoteHtml = (q: { id: number; title: string; note?: string | null }, pre: string) =>
+  `<span class="pair"><input class="field" id="${pre}-${q.id}" maxlength="60" value="${esc(q.note ?? '')}" placeholder="Ce a ales" aria-label="Ce a ales: ${esc(q.title)}"><button class="btn-ghost" data-act="taskNote" data-id="${q.id}" data-input="${pre}-${q.id}">Salvează</button></span>`;
 const euroTxt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
 function tasksHtml(): string {
   const T = S.tasks;
@@ -1196,7 +1200,7 @@ function tasksHtml(): string {
   const list = T?.menu ?? [];
   const draft = S.tasksDraft ?? list.map((m) => `${String(m.price).replace('.', ',')} | ${m.title}`).join('\n');
   const rows = queue.map((q) => `<li><span class="grow"><strong>${euroTxt(q.price)} · ${esc(q.title)}</strong><br><span class="muted">${esc(q.name)} · ${hmRo(new Date(q.at).toISOString())}</span></span>
-      <button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button></li>`).join('');
+      ${taskNoteHtml(q, 'tnote')}<button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button></li>`).join('');
   return `<section class="card wide" id="sarcini">
     <h2>Donează și alegi ${tip('Donație de exact suma, în euro, cât e LIVE.')}${T?.pending ? `<span class="h2-note">${T.pending} de făcut</span>` : ''}</h2>
     ${simBox(list.map((m) => testBtn('donation', `Donație ${euroTxt(m.price)} · ${m.title}`, { n: m.price }, `${m.title}: în coadă.`)).join('') || '<span class="ts-note">Lista e goală: completați-o mai jos.</span>', '')}
@@ -1364,6 +1368,9 @@ const EXERCISES: [RegExp, string][] = [[/flot/i, 'Flotări'], [/abdom/i, 'Abdome
 interface DueBundle { bundle: string; ids: number[]; sum: number; at: string }
 type DueRowItem = DueItem | DueBundle;
 const isBundle = (x: DueRowItem): x is DueBundle => 'bundle' in x;
+/** The winner's League of Legends pick on an «Alege campion» / «Alege linie» win (migration 20270101400000). */
+const duePick = (p: DueItem) => (p.kind === 'roata' && /campion|lini/i.test(p.prize ?? '') ? (p.pick ? `: <strong style="color: var(--ice)">${esc(p.pick)}</strong>` : ' <span class="muted">(încă n-a ales)</span>') : '');
+const duePickTxt = (p: DueItem) => (p.kind === 'roata' && /campion|lini/i.test(p.prize ?? '') ? (p.pick ? `: ${p.pick}` : ' (încă n-a ales)') : '');
 function dueRows(list: DueItem[]): DueRowItem[] {
   const out: DueRowItem[] = [];
   const groups = new Map<string, DueBundle>();
@@ -1383,7 +1390,7 @@ function dueRow(x: DueRowItem): string {
   if (isBundle(x)) return `<li>${kindPill('roata')}<span class="grow"><strong>${esc(x.bundle)}: ${fmtInt(x.sum)}</strong><br><span class="muted">Câștigat la roată · ultima ${when(x.at)}</span></span>
     ${bundleBtn(x)}</li>`;
   const p = x;
-  return `<li>${kindPill(p.kind)}<span class="grow"><strong>${esc(p.login)}</strong> · ${esc(p.prize ?? '')}${p.sponsor ? ` <span class="muted">de la ${esc(p.sponsor)}</span>` : ''}<br><span class="muted">${KIND_WHERE[p.kind]} ${when(p.at)}</span></span>
+  return `<li>${kindPill(p.kind)}<span class="grow"><strong>${esc(p.login)}</strong> · ${esc(p.prize ?? '')}${duePick(p)}${p.sponsor ? ` <span class="muted">de la ${esc(p.sponsor)}</span>` : ''}<br><span class="muted">${KIND_WHERE[p.kind]} ${when(p.at)}</span></span>
     <button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Dat</button></li>`;
 }
 const fmtHours = (h: number | null) => (h === null ? '' : String(h).replace('.', ','));
@@ -1716,7 +1723,7 @@ function todoHtml(): string {
   const due = dueRows(S.due.due);
   for (const p of due.slice(0, 3)) items.push(isBundle(p)
     ? { tag: 'PREMIU', cls: 'ok', t: `${p.bundle}: ${fmtInt(p.sum)}`, d: `Câștigat la roată · ultima ${when(p.at)}`, btn: bundleBtn(p, 'Am dat premiul') }
-    : { tag: 'PREMIU', cls: 'ok', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`, btn: `<button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Am dat premiul</button>` });
+    : { tag: 'PREMIU', cls: 'ok', t: `${p.login} · ${p.prize ?? ''}${duePickTxt(p)}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`, btn: `<button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Am dat premiul</button>` });
   if (due.length > 3) items.push({ tag: 'PREMII', cls: 'ok', t: `Încă ${due.length - 3} premii de dat`, d: '', btn: '<a class="btn btn-ghost" href="#premii">Vezi toate</a>' });
   for (const c of S.scheduled) items.push({ tag: 'PROVOCARE', cls: 'white', t: c.title, d: `A câștigat votul${c.scheduled_for ? ` · ${c.scheduled_for}` : ''}`, btn: '<a class="btn btn-ghost" href="#provocari">Marchează făcută</a>' });
   S.goals.forEach((g, i) => { if (raised >= g.threshold && !g.done_at) items.push({ tag: 'MILESTONE', cls: 'white', t: `${pad(i + 1)} · ${g.title}`, d: 'Deblocat.', btn: '<a class="btn btn-ghost" href="#milestones">Marchează făcut</a>' }); });
@@ -1738,7 +1745,7 @@ function streamerTasks(): STask[] {
   const out: STask[] = [];
   const raised = Number(S.stats?.raised ?? 0);
   for (const q of S.tasks?.queue ?? []) out.push({ kind: 'PLĂTIT', cls: 'ok', t: `${euroTxt(q.price)} · ${q.title}`, d: `${q.name} · ${hmRo(new Date(q.at).toISOString())}`,
-    act: `<button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button>` });
+    act: `${taskNoteHtml(q, 'stnote')}<button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button>` });
   for (const c of S.scheduled) out.push({ kind: 'VOT', cls: 'white', t: c.title, d: c.scheduled_for ? `A câștigat votul · ${c.scheduled_for}` : 'A câștigat votul',
     act: `<input class="field" type="url" id="clip-${c.id}" data-clip="${c.id}" placeholder="Link clip" aria-label="Link clip: ${esc(c.title)}"><button class="btn-primary" data-act="done" data-id="${c.id}">Făcută</button>` });
   S.goals.forEach((g, i) => {
@@ -1757,7 +1764,7 @@ function streamerTasks(): STask[] {
     act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>Trage la sorți</button>` });
   for (const p of dueRows(S.due.due)) out.push(isBundle(p)
     ? { kind: 'PREMIU', cls: 'off', t: `${p.bundle}: ${fmtInt(p.sum)}`, d: `Câștigat la roată · ultima ${when(p.at)}`, act: bundleBtn(p) }
-    : { kind: 'PREMIU', cls: 'off', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`,
+    : { kind: 'PREMIU', cls: 'off', t: `${p.login} · ${p.prize ?? ''}${duePickTxt(p)}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`,
     act: `<button class="btn-ghost" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Dat</button>` });
   return out;
 }
@@ -2758,6 +2765,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   noteSet: () => val('nowNote').trim() && call('mod_set_note', { p_note: val('nowNote'), p_minutes: Number(val('nowMin')) || 30 }, 'Nota apare pe site.'),
   noteClear: () => call('mod_set_note', { p_note: '', p_minutes: 1 }, 'Nota a fost scoasă.'),
   taskDone: (el) => call('mod_task_done', { p_id: Number(el.dataset.id), p_done: true }, 'Bifat.'),
+  taskNote: (el) => call('mod_task_note', { p_id: Number(el.dataset.id), p_note: (document.getElementById(el.dataset.input ?? '') as HTMLInputElement | null)?.value ?? '' }, 'Salvat.'),
   tasksSave: () => {
     const lines = val('tasksList').split('\n').map((l) => l.trim()).filter(Boolean);
     const items = lines.map((l) => { const [p, ...t] = l.split('|'); return { price: (p ?? '').replace('€', '').trim(), title: t.join('|').trim() }; });

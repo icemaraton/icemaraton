@@ -4,6 +4,7 @@
 // Public data is plain fetch; the Supabase library (~57 KB) loads only for a viewer
 // who logs in or already has a session.
 
+import type { WheelPick } from '../lib/derive';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { popSlots, prizeColors } from '../data/content';
 import { site } from '../data/site';
@@ -33,6 +34,8 @@ export interface Me {
   bonusSpins: number;
   /** Points per sponsor from «puncte» secret codes. */
   codePoints: { sponsor: string | null; points: number }[];
+  /** Wheel wins that need a League of Legends pick (champion or line), until «Dat». */
+  picks: WheelPick[];
   /** false when the viewer chose not to appear by name in public. */
   isPublic: boolean;
   /** What this viewer added in total. */
@@ -368,6 +371,7 @@ export class Live {
       raffleWon: m.raffleWon ? { id: Number(m.raffleWon.id), prize: String(m.raffleWon.prize ?? ''), sponsor: m.raffleWon.sponsor ?? null } : null,
       bonusSpins: m.bonusSpins ?? 0,
       codePoints: Array.isArray(m.codePoints) ? m.codePoints.map((x: Json) => ({ sponsor: x.sponsor ?? null, points: Number(x.points) || 0 })) : [],
+      picks: Array.isArray(m.picks) ? m.picks.map((x: Json) => ({ id: Number(x.id), kind: x.kind === 'line' ? 'line' : 'champion', label: String(x.label ?? ''), pick: x.pick ?? null })) : [],
       isPublic: m.public !== false,
       mine: {
         seconds: Number(m.mine?.seconds) || 0, subs: Number(m.mine?.subs) || 0, gifts: Number(m.mine?.gifts) || 0,
@@ -401,6 +405,13 @@ export class Live {
     const { error } = await (await this.db()).rpc('cast_vote', { p_round: roundId, p_challenge: challengeId });
     if (error) throw error;
     void this.poll();
+  }
+
+  /** The winner's champion or line for an «Alege campion» / «Alege linie» win. Throws with the error code. */
+  async wheelPick(spin: number, pick: string) {
+    const { error } = await ((await this.db()) as unknown as SupabaseClient).rpc('wheel_pick', { p_spin: spin, p_pick: pick });
+    if (error) throw error;
+    await this.refreshMe();
   }
 
   async spin() {

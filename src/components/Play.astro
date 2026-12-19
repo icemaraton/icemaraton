@@ -42,6 +42,7 @@ const emoteStyle = 'flex: none; width: 44px; height: 54px; object-fit: contain';
               </div>
             </div>
           </div>
+          <div data-region="wheelPicks" set:html={views.wheelPicks(v)} />
           <button type="button" class="btn-more" data-action="more" data-arg="prizes" aria-controls="prize-wrap" aria-pressed={v.morePrizesPressed} data-attr="aria-pressed:morePrizesPressed" data-text="morePrizesLabel">{v.morePrizesLabel}</button>
           <div id="prize-wrap" class="prize-wrap" data-toggle="on:morePrizes">
             <h4 style={`margin: 22px 0 6px; font-family: ${cond}; font-weight: 800; font-size: 18px; letter-spacing: 0.1em; text-transform: uppercase; color: #AEB8C7`}>Toate premiile (<span data-text="prizeTotal">{v.prizeTotal}</span>)</h4>

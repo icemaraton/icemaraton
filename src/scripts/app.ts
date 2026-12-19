@@ -204,6 +204,10 @@ const errors: Record<string, string> = {
   not_in_round: 'Provocarea nu mai e în runda asta.',
   no_spins: 'Nu ai rotire acum. Mai stai puțin!',
   wheel_closed: 'Roata se deschide odată cu maratonul.',
+  no_spin: 'Premiul nu e al tău.',
+  no_pick_needed: 'Premiul ăsta nu cere alegere.',
+  pick_closed: 'Premiul a fost deja dat.',
+  bad_pick: 'Alege din listă.',
   not_enough_watch: 'Ai nevoie de 2 ore în chat în aceste 6 ore.',
   already_spun: 'Ai învârtit deja în aceste 6 ore.',
   bingo_closed: 'Alegerile pentru bingo s-au închis.',
@@ -386,7 +390,7 @@ function checkLegends(d: SiteData) {
 function applyMe(me: Me | null) {
   window.dispatchEvent(new CustomEvent('ice:me', { detail: me ? { name: me.name, login: null } : null }));
   if (!me) {
-    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
+    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], picks: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
   }
   set({
@@ -395,7 +399,7 @@ function applyMe(me: Me | null) {
     mine: me.mine, loyalty: me.loyalty,
     // Don't let a refresh jump the counter while the wheel is still turning.
     ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
-    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints,
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints, picks: me.picks,
   });
   thankFor(me.lastEvent);
   raffleNotice(me.raffleWon);
@@ -440,7 +444,7 @@ function demoSync(first = false) {
     ...(state.bingoSaved?.join() === me.bingoSaved?.join() ? {} : withSaved(me.bingoSaved)),
     viewer: me.state, viewerName: me.name, myVote: me.myVote, bingoWon: me.bingoWon,
     mine: me.state === 'out' ? null : me.mine, loyalty: me.state === 'out' ? null : me.loyalty,
-    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints,
+    watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints, picks: me.state === 'out' ? [] : me.picks,
     ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
   };
   raffleNotice(me.raffleWon);
@@ -618,6 +622,20 @@ const actions: Record<string, (arg: string, el: HTMLElement) => void> = {
     live?.spin()
       .then((r) => spinTo(r.prize_position, r.spins_left))
       .catch((err) => { set({ spinning: false }); fail(err); });
+  },
+
+  // «Alege campion» / «Alege linie» won at the wheel: the winner's pick from the list (migration 20270101400000).
+  wheelPick: (id) => {
+    const sel = document.getElementById(`pick-${id}`) as HTMLSelectElement | null;
+    const pick = sel?.value ?? '';
+    if (!pick) { sel?.focus(); return; }
+    const done = () => info('Roata', `Ai ales: ${pick}.`);
+    if (demo) {
+      try { demoApi?.wheelPick(Number(id), pick); done(); } catch (err) { fail(err); }
+      return;
+    }
+    if (!live) return;
+    once(`pick-${id}`, () => live!.wheelPick(Number(id), pick))?.then(done).catch(fail);
   },
 
   bingoLine: (n) => {

@@ -193,7 +193,9 @@ window.setInterval(() => sponBox.next(), SPON_MS);
 
 // ---- «Donează și alegi» -------------------------------------------------------------
 const knownTasks = new Set<number>();
-let testReq: { item: { id: number; price: number; title: string; name: string; at: number }; until: number } | null = null;
+/** Notes already shown, by request id: a note written on /mod later lights its request up once. */
+const knownNotes = new Map<number, string>();
+let testReq: { item: { id: number; price: number; title: string; name: string; at: number; note?: string | null }; until: number } | null = null;
 let tasksFirst = true;
 let menuKey = '';
 let queueKey = '';
@@ -208,17 +210,23 @@ function drawTasks() {
       : '<p class="scc-more">Lista se completează pe /mod.</p>';
   }
   // «Testează pe stream»: a sample request on top for a few seconds (never stored).
-  const queue = [...(testReq && testReq.until > Date.now() ? [testReq.item] : []), ...(t?.queue ?? [])];
-  const pending = (t?.pending ?? (t?.queue ?? []).length) + (queue.length > (t?.queue ?? []).length ? 1 : 0);
+  // Wheel «Alege campion» / «Alege linie» wins (migration 20270101400000) join the line with «Roată» in place of
+  // a price, the winner's pick as their note; negative ids keep them apart from the donation requests.
+  const wheel = (t?.wheel ?? []).map((w) => ({ ...w, id: -w.id, price: 0, wheel: true }));
+  const queue = [...(testReq && testReq.until > Date.now() ? [testReq.item] : []), ...(t?.queue ?? []), ...wheel]
+    .sort((a, b) => +new Date(a.at) - +new Date(b.at)) as ({ id: number; price: number; title: string; name: string; at: number; note?: string | null; wheel?: boolean })[];
+  const pending = (t?.pending ?? (t?.queue ?? []).length) + wheel.length + (testReq && testReq.until > Date.now() ? 1 : 0);
   const fresh = queue.filter((q) => !knownTasks.has(q.id));
   queue.forEach((q) => knownTasks.add(q.id));
+  const noted = new Set(queue.filter((q) => q.note && knownNotes.get(q.id) !== q.note && !fresh.includes(q)).map((q) => q.id));
+  queue.forEach((q) => knownNotes.set(q.id, q.note ?? ''));
   const box = $('[data-queue]');
   // Same requests, same count and same box size as last time: leave the list as it is (no rebuild, no
   // measuring every poll, and a «new» highlight still running isn't cut short).
-  const qk = JSON.stringify([queue.map((q) => [q.id, q.price, q.name, q.title]), pending, box.clientHeight]);
-  if (qk === queueKey && !fresh.length) { tasksFirst = false; return; }
+  const qk = JSON.stringify([queue.map((q) => [q.id, q.price, q.name, q.title, q.note ?? '']), pending, box.clientHeight]);
+  if (qk === queueKey && !fresh.length && !noted.size) { tasksFirst = false; return; }
   queueKey = qk;
-  const item = (q: (typeof queue)[number]) => `<div class="scc-q${!tasksFirst && fresh.includes(q) ? ' new' : ''}"><b>${euro(q.price)}</b><span><i>${esc(q.name)}</i> · ${esc(q.title)}</span></div>`;
+  const item = (q: (typeof queue)[number]) => `<div class="scc-q${!tasksFirst && (fresh.includes(q) || noted.has(q.id)) ? ' new' : ''}"><b>${q.wheel ? 'Roată' : euro(q.price)}</b><span><i>${esc(q.name)}</i> · ${esc(q.title)}${q.note ? `<em>${esc(q.note)}</em>` : ''}</span></div>`;
   if (!queue.length) box.innerHTML = '<p class="scc-more">Nimic deocamdată.</p>';
   else {
     // As many whole requests as fit, then «+N în așteptare».
@@ -232,6 +240,7 @@ function drawTasks() {
   setText($('[data-pending]'), String(pending));
   $('[data-pending]').classList.toggle('on', pending > 0);
   if (!tasksFirst) for (const q of fresh) {
+    if (q.wheel) { window.setTimeout(() => toast(`${q.name} a câștigat: ${q.title}`), 600); continue; }
     $(`[data-price="${q.price}"]`)?.animate([{ background: 'rgba(63,208,255,.28)' }, { background: 'transparent' }], { duration: 1600 });
     $('#scc-tasks').animate([{ borderColor: '#3FD0FF' }, { borderColor: '#1E4560' }], { duration: 1600 });
     window.setTimeout(() => toast(`${q.name} a ales: ${q.title}`), 1600);
@@ -457,7 +466,7 @@ function testRequest() {
   const menu = data.tasks?.menu ?? [];
   const m = menu.find((x) => x.price === 10) ?? menu[0];
   if (!m) return;
-  testReq = { item: { id: -1, price: m.price, title: m.title, name: 'TEST', at: Date.now() }, until: Date.now() + 12_000 };
+  testReq = { item: { id: -1e9, price: m.price, title: m.title, name: 'TEST', at: Date.now() }, until: Date.now() + 12_000 };
   drawTasks();
   later(12_100, () => { testReq = null; drawTasks(); });
 }

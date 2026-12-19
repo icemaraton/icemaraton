@@ -160,6 +160,9 @@ export interface SiteData {
 /** A fixed-price request: one donation of exactly `price` € = this task, with the donor's name. */
 export interface DonationTasks {
   menu: { price: number; title: string }[];
-  queue: { id: number; price: number; title: string; name: string; at: number }[];
+  /** note: what the donor picked, written on /mod (e.g. the champion); shown on the OBS box. */
+  queue: { id: number; price: number; title: string; name: string; at: number; note?: string | null }[];
   pending: number;
+  /** Wheel «Alege campion» / «Alege linie» wins until «Dat»; note = the winner's pick (migration 20270101400000). */
+  wheel?: { id: number; title: string; name: string; at: number; note?: string | null }[];
 }

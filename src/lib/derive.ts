@@ -17,6 +17,9 @@ export const badgeLabels: Record<string, string> = {
 export type Viewer = 'out' | 'nonsub' | 'sub';
 export type VoteTab = 'open' | 'next' | 'done';
 
+/** A wheel win that needs a pick: «Alege campion» → champion, «Alege linie» → line (src/data/lol.ts). */
+export interface WheelPick { id: number; kind: 'champion' | 'line'; label: string; pick: string | null }
+
 export interface State {
   /** ?demo: sample data, local-only actions and the state switcher. */
   demo: boolean;
@@ -33,6 +36,8 @@ export interface State {
   bonusSpins: number;
   /** Points per sponsor from «puncte» secret codes. */
   codePoints: { sponsor: string | null; points: number }[];
+  /** Wheel wins that need a League of Legends pick (owner, 20 Dec 2026), until a moderator presses «Dat». */
+  picks: WheelPick[];
   codeInput: string;
   menu: boolean;
   tab: BoardTab;
@@ -92,6 +97,7 @@ export function initialState(): State {
     spunNow: false,
     bonusSpins: 0,
     codePoints: [],
+    picks: [],
     codeInput: '',
     menu: false,
     tab: 'donations',
@@ -612,6 +618,8 @@ export function derive(s: State, d: SiteData) {
     hasBonus: s.bonusSpins > 0,
     pointsText: pointsLine(s.codePoints),
     hasPoints: !!pointsLine(s.codePoints),
+    picks: isOut ? [] : s.picks,
+    hasPicks: !isOut && s.picks.length > 0,
     codeLen: s.codeInput.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').length,
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
