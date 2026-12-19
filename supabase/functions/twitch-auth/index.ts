@@ -7,7 +7,12 @@
 // Only the broadcaster account set in private.settings is accepted.
 // Deployed with verify_jwt = false (it's a browser redirect target).
 
-import { admin, appToken, exchangeCode, getConfig, helix, hmacHex, page, safeEqual, SCOPES, twitchApp } from '../_shared/twitch.ts';
+import { admin, appToken, broadcasterToken, exchangeCode, getConfig, helix, hmacHex, json, page, safeEqual, SCOPES, twitchApp } from '../_shared/twitch.ts';
+
+// Chat messages go through the chat filter Worker (workers/chat-filter, 19 Dec 2026): it forwards to
+// twitch-eventsub only the messages that can matter, so chat doesn't use up the Edge Function quota.
+const CHAT_FILTER = 'https://icemaraton-chat.icemaraton.workers.dev';
+const callbackFor = (type: string, eventsub: string) => (type === 'channel.chat.message' ? CHAT_FILTER : eventsub);
 
 // [type, version, needs user_id in the condition (chat is read as Iceman himself)]
 const EVENTS: [type: string, version: string, asUser?: boolean][] = [
@@ -35,6 +40,61 @@ Deno.serve(async (req) => {
     return page('Lipsește configurarea', '<p>Cheile aplicației Twitch nu sunt încă salvate în Supabase (Edge Functions → Secrets: TWITCH_CLIENT_ID și TWITCH_CLIENT_SECRET).</p>', false, 500);
   }
   const redirectUri = `${cfg.functions_url}/twitch-auth`;
+
+  // POST with the cron secret: move only the chat subscription to its callback (the chat filter), without the
+  // streamer reconnecting. First call: creates the new one. Next call, once Twitch shows it enabled: removes the
+  // old ones (no gap; a chat message seen twice meanwhile is harmless: chat_sub_months and record_event never
+  // count it twice). Answers with every chat subscription it found.
+  if (req.method === 'POST') {
+    if (!cfg.cron_secret || !safeEqual(req.headers.get('x-cron-secret') ?? '', cfg.cron_secret)) return json({ error: 'forbidden' }, 403);
+    const eventsub = `${cfg.functions_url}/twitch-eventsub`;
+    const target = callbackFor('channel.chat.message', eventsub);
+    try {
+      const t = await broadcasterToken(db, cfg);
+      const at = await appToken();
+      const chat: { id: string; status: string; callback: string }[] = [];
+      let cursor = '';
+      do {
+        const r = await helix(`/eventsub/subscriptions?type=channel.chat.message${cursor ? `&after=${cursor}` : ''}`, at);
+        const j = await r.json();
+        for (const s of j.data ?? []) chat.push({ id: s.id, status: s.status, callback: s.transport?.callback ?? '' });
+        cursor = j.pagination?.cursor ?? '';
+      } while (cursor);
+      let created: unknown = null;
+      if (!chat.some((s) => s.callback === target && s.status === 'enabled')) {
+        const create = () => helix('/eventsub/subscriptions', at, {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'channel.chat.message', version: '1',
+            condition: { broadcaster_user_id: t.user_id, user_id: t.user_id },
+            transport: { method: 'webhook', callback: target, secret: cfg.eventsub_secret },
+          }),
+        });
+        let r = await create();
+        if (r.status === 409) {
+          // Twitch allows one subscription per type and condition: remove ours, then create (a gap of a second).
+          for (const s of chat) if (s.callback === eventsub || s.callback === target) {
+            await helix(`/eventsub/subscriptions?id=${s.id}`, at, { method: 'DELETE' });
+          }
+          r = await create();
+        }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return json({ error: `create_${r.status}`, detail: j?.message ?? null, before: chat }, 502);
+        created = { id: j?.data?.[0]?.id, status: j?.data?.[0]?.status };
+      }
+      // Remove the old ones only once Twitch has confirmed the new one (a second call, seconds later).
+      const removed: string[] = [];
+      if (chat.some((s) => s.callback === target && s.status === 'enabled')) for (const s of chat) {
+        if (s.callback === target && s.status === 'enabled') continue;
+        if (s.callback !== eventsub && s.callback !== target) continue;   // never touch anything that isn't ours
+        await helix(`/eventsub/subscriptions?id=${s.id}`, at, { method: 'DELETE' });
+        removed.push(`${s.callback} (${s.status})`);
+      }
+      return json({ ok: true, target, before: chat, created, removed });
+    } catch (err) {
+      return json({ error: String(err) }, 500);
+    }
+  }
 
   // Step 1: send the streamer to Twitch.
   if (!url.searchParams.has('code') && !url.searchParams.has('error')) {
@@ -90,7 +150,7 @@ Deno.serve(async (req) => {
       const r = await helix(`/eventsub/subscriptions${cursor ? `?after=${cursor}` : ''}`, at);
       const j = await r.json();
       for (const s of j.data ?? []) {
-        if (s.transport?.callback === callback) await helix(`/eventsub/subscriptions?id=${s.id}`, at, { method: 'DELETE' });
+        if (s.transport?.callback === callback || s.transport?.callback === CHAT_FILTER) await helix(`/eventsub/subscriptions?id=${s.id}`, at, { method: 'DELETE' });
       }
       cursor = j.pagination?.cursor ?? '';
     } while (cursor);
@@ -101,7 +161,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           type, version,
           condition: asUser ? { broadcaster_user_id: token.user_id, user_id: token.user_id } : { broadcaster_user_id: token.user_id },
-          transport: { method: 'webhook', callback, secret: cfg.eventsub_secret },
+          transport: { method: 'webhook', callback: callbackFor(type, callback), secret: cfg.eventsub_secret },
         }),
       });
       results.push(`${type}: ${r.ok ? 'activ' : `eroare ${r.status}`}`);

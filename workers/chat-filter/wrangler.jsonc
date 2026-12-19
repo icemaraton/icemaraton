@@ -1,0 +1,12 @@
+// ICEMARATON chat filter: a separate Cloudflare Worker (free plan) in front of the twitch-eventsub Edge Function
+// for Twitch's channel.chat.message webhook only. Deploy from this folder: npx wrangler deploy
+// Lives at https://icemaraton-chat.icemaraton.workers.dev (the site's own Worker «icemaraton» stays assets-only).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "icemaraton-chat",
+  "main": "index.js",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

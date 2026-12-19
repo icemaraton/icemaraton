@@ -6,7 +6,9 @@
 //   channel.subscription.gift    → gift (quantity = number of subs)
 //   channel.chat.message         → resubs nobody shared: the subscriber badge carries the
 //                                  cumulative months; when it goes up, that's a resub
-//                                  (chat_sub_months decides, no double counting)
+//                                  (chat_sub_months decides, no double counting). Arrives through
+//                                  the chat filter Worker (workers/chat-filter), which drops messages
+//                                  without a subscriber badge and badges already settled here.
 //   channel.cheer                → bits
 //   stream.online / offline      → timer.stream_online
 //   channel.update               → "Acum pe stream" title + game, at once
@@ -104,7 +106,8 @@ Deno.serve(async (req) => {
       break;
     }
     case 'channel.chat.message':
-      await chatBadge(db, cfg, e);
+      // X-Chat-Settled tells the chat filter Worker (workers/chat-filter) it may skip this badge from now on.
+      if (await chatBadge(db, cfg, e)) return new Response(null, { status: 204, headers: { 'X-Chat-Settled': '1' } });
       break;
     case 'channel.subscription.gift':
       await record('gift', e.tier, Number(e.total) || 1, !!e.is_anonymous);
@@ -134,20 +137,21 @@ Deno.serve(async (req) => {
   return new Response(null, { status: 204 });
 });
 
-/** A chat message: if the subscriber badge shows more months than before, count a resub. */
-async function chatBadge(db: Db, cfg: Config, e: Record<string, any>) {
+/** A chat message: if the subscriber badge shows more months than before, count a resub.
+ *  True once the database has seen this chatter's badge months (nothing more to do for them). */
+async function chatBadge(db: Db, cfg: Config, e: Record<string, any>): Promise<boolean> {
   const uid: string | undefined = e.chatter_user_id;
   const badge = subBadge(e.badges);
-  if (!uid || !badge) return;
-  if (seenMonths.get(uid) === badge.months) return;
+  if (!uid || !badge) return true;
+  if (seenMonths.get(uid) === badge.months) return true;
 
   const { data: verdict, error } = await db.rpc('chat_sub_months', {
     p_user_id: uid, p_login: e.chatter_user_login ?? null, p_months: badge.months,
   });
-  if (error) { console.error('chat_sub_months', error.message); return; }
+  if (error) { console.error('chat_sub_months', error.message); return false; }
   seenMonths.set(uid, badge.months);
   if (seenMonths.size > 50_000) seenMonths.clear();
-  if (verdict !== 'credit') return;
+  if (verdict !== 'credit') return true;
 
   // The badge can't always tell Tier 2/3 apart; ask Twitch for the real tier.
   let tier = badge.tier;
@@ -162,6 +166,7 @@ async function chatBadge(db: Db, cfg: Config, e: Record<string, any>) {
     p_user_id: uid, p_user_login: e.chatter_user_login ?? null, p_user_name: e.chatter_user_name ?? null,
     p_tier: tier, p_quantity: 1,
   });
-  if (recErr) { console.error('record_event (chat resub)', recErr.message); return; }
+  if (recErr) { console.error('record_event (chat resub)', recErr.message); return true; }
   await chatLine(db, (data as { id?: number } | null)?.id, cfg);
+  return true;
 }
