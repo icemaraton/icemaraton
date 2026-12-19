@@ -1,4 +1,4 @@
-// /mod «Descarcă dovezile» (owner, 19 Dec 2026): turns public.mod_proof() (the append-only audit.log) into a
+// /mod «Descarcă log» (owner, 19 Dec 2026): turns public.mod_proof() (the append-only audit.log) into a
 // CSV a person can open in Excel: every entry, change and removal with the time and who did it, and at every
 // draw the full list of chances it drew from, with its SHA-256 fingerprint. «;» separator + BOM so Romanian
 // Excel opens it as columns with diacritics.
@@ -100,5 +100,5 @@ export function proofFileName(p: Proof): string {
   const day = time(p.now).slice(0, 10);
   const what = p.raffle ? `tombola-${p.raffle.id}-${p.raffle.prize}` : 'bingo';
   const slug = what.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-  return `dovezi-${slug}-${day}.csv`;
+  return `log-${slug}-${day}.csv`;
 }
