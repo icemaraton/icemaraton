@@ -104,3 +104,7 @@ export function prizeLinks(prize: string, links: PrizeLink[] | null | undefined,
   }
   return out + fmt(esc(prize.slice(i)));
 }
+
+/** Clock digits, each in a same-width box (.dg): Barlow Condensed has no fixed-width figures
+ *  («1» is .29em, «4» .51em), so plain text shifts sideways at every second. */
+export const monoDigits = (s: string): string => s.replace(/[&<>"]/g, '').replace(/\d/g, (d) => `<span class="dg">${d}</span>`);

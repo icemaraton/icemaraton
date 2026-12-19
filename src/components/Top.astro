@@ -4,6 +4,7 @@ import Emote from './Emote.astro';
 import { v, iff } from '../lib/ssr';
 import { views } from '../lib/views';
 import { site } from '../data/site';
+import { monoDigits } from '../lib/format';
 
 const links: [string, string, string][] = [
   ['#parteneri', 'Sponsori', 'Sponsorii'],
@@ -48,8 +49,8 @@ const cond = "'Barlow Condensed', sans-serif";
     <a class="nav-word" href="#timer" aria-label="ICEMARATON, sus">ICE<span style="color: var(--ice)">MARATON</span></a>
     <a class="nav-clock" href="#timer" style={`flex: none; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 10px; text-decoration: none; color: #F2F5FA; font-family: ${cond}; font-weight: 800; font-size: 22px; letter-spacing: 0.02em; min-height: 44px; align-items: center`}>
       <span class="nc-label" data-text="timerLabelUp">{v.timerLabel.toUpperCase()}</span>
-      <span class="nc-long" data-text="navClock" style="font-variant-numeric: tabular-nums">{v.navClock}</span>
-      <span class="nc-short" data-text="navShort" style="font-variant-numeric: tabular-nums">{v.navShort}</span>
+      <span class="nc-long" data-mono="navClock" data-mono-v={v.navClock} set:html={monoDigits(v.navClock)}></span>
+      <span class="nc-short" data-mono="navShort" data-mono-v={v.navShort} set:html={monoDigits(v.navShort)}></span>
       <span class="sr-only" data-text="timerLabel">{v.timerLabel}</span>
     </a>
     <span style="flex: 1 1 auto"></span>

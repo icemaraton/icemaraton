@@ -9,6 +9,7 @@ import logo from '../../assets/logo-mascot.webp';
 import { v, iff } from '../lib/ssr';
 import { views } from '../lib/views';
 import { site } from '../data/site';
+import { monoDigits } from '../lib/format';
 import { demoSponsors } from '../data/demoSponsors';
 import PartnerRow from './PartnerRow.astro';
 
@@ -89,7 +90,7 @@ const FLAKE = 'M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 2 3-2M9 20l3-2 3 2';
             <span class="pop-tag fx-pop" aria-hidden="true" data-toggle="fxA:fxA;fxB:fxB" data-text="popText">{v.popText}</span>
             {units.map(([key, label], i) => (
               <div>
-                <div class="unit-box fx-glow" data-toggle="fxA:fxA;fxB:fxB"><span class="unit-num" data-text={key}>{v[key]}</span><span aria-hidden="true" class="glint" style={`animation-delay: ${i * 0.25}s`}></span></div>
+                <div class="unit-box fx-glow" data-toggle="fxA:fxA;fxB:fxB"><span class="unit-num" data-mono={key} data-mono-v={v[key]} set:html={monoDigits(v[key])}></span><span aria-hidden="true" class="glint" style={`animation-delay: ${i * 0.25}s`}></span></div>
                 <div class="unit-label">{label}</div>
               </div>
             ))}

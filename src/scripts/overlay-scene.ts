@@ -17,6 +17,7 @@ import { badgeDefs, badgeIcons, overlayPieces, PRISM } from '../data/content';
 import { visibleSponsors } from '../lib/sponsorViews';
 import { tickerItem } from '../lib/events';
 import { derive, initialState, splitGoal } from '../lib/derive';
+import { countdownTarget, secondTicker } from '../lib/tick';
 import { LineBag, fillLine, groupFor, varsFor } from '../lib/lines';
 import { FALLBACK_LINE } from '../data/content';
 import { count, fmtInt } from '../lib/format';
@@ -860,6 +861,7 @@ function demoEntrants(n: number) {
 }
 
 snow();
-setInterval(draw, 1000);
+// Redrawn right as the clock's second changes, so it ticks like real seconds (src/lib/tick.ts).
+secondTicker(Date.now, () => countdownTarget(rehearsalData(forcedData(data))), draw);
 draw();
 void PRISM;

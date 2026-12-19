@@ -17,6 +17,7 @@ import type { SiteData, Sponsor, TickerItem } from '../data/types';
 import { visibleSponsors } from '../lib/sponsorViews';
 import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
+import { countdownTarget, secondTicker } from '../lib/tick';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -503,7 +504,8 @@ function drawAll() {
   drawSponsors();
   drawTasks();
 }
-window.setInterval(drawTimer, 1000);
+// Redrawn right as the clock's second changes, so it ticks like real seconds (src/lib/tick.ts).
+secondTicker(Date.now, () => countdownTarget(view(data)), drawTimer);
 
 if (demo) {
   void import('../demo/backend').then(({ DemoBackend }) => {

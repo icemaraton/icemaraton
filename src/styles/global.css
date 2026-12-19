@@ -39,6 +39,8 @@ input, select, textarea { font: inherit; }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee { display: flex; width: max-content; animation: marquee 50s linear infinite; }
 .ice-text { display: inline-block; padding-right: .06em; background: linear-gradient(180deg, #FFFFFF 18%, #CDF2FF 58%, var(--ice) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Clock digits in same-width boxes (monoDigits in src/lib/format.ts), so the seconds never shift sideways. */
+.dg { display: inline-block; width: .54em; text-align: center; }
 .glint { position: absolute; top: 0; bottom: 0; left: 0; width: 55%; background: linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.22) 50%, rgba(255,255,255,0) 100%); transform: translateX(-140%); animation: glint 6s ease-in-out infinite; pointer-events: none; }
 @keyframes glint { 0%, 72% { transform: translateX(-140%); } 100% { transform: translateX(280%); } }
 .pop { position: absolute; top: 0; padding: 4px 10px; white-space: nowrap; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: 19px; background: #050608; border: 2px solid var(--ice); color: #F2F5FA; opacity: 0; animation: rise 8s ease-out infinite; pointer-events: none; }

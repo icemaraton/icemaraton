@@ -2,6 +2,7 @@
 // writes them into the page through small data-* bindings:
 //
 //   data-text="key"           textContent = vals[key]
+//   data-mono="key"           the same, each digit in a same-width box (clocks)
 //   data-if="key"             hidden = !vals[key]
 //   data-style="prop:key;…"   style.setProperty(prop, vals[key])
 //   data-attr="attr:key;…"    setAttribute(attr, vals[key])
@@ -23,7 +24,8 @@ import { emptyData } from '../data/sample';
 import { site } from '../data/site';
 import type { SiteData } from '../data/types';
 import { derive, initialState, type State } from '../lib/derive';
-import { count, duration, fmtInt } from '../lib/format';
+import { countdownTarget, secondTicker } from '../lib/tick';
+import { count, duration, fmtInt, monoDigits } from '../lib/format';
 import { views, type RegionName } from '../lib/views';
 import { partnerWallHtml, sponsorKey, sponsorLineHtml, visibleSponsors } from '../lib/sponsorViews';
 import { LineBag, fillLine, groupFor, varsFor } from '../lib/lines';
@@ -63,6 +65,7 @@ const all = <T extends HTMLElement = HTMLElement>(sel: string) => Array.from(doc
 const pairs = (spec: string) => spec.split(';').filter(Boolean).map((p) => p.split(':') as [string, string]);
 
 const texts = all('[data-text]');
+const monos = all('[data-mono]');
 const ifs = all('[data-if]');
 const styles = all('[data-style]').map((el) => ({ el, list: pairs(el.dataset.style!) }));
 const attrs = all('[data-attr]').map((el) => ({ el, list: pairs(el.dataset.attr!) }));
@@ -107,6 +110,10 @@ function render() {
   for (const el of texts) {
     const s = String(vals[el.dataset.text!] ?? '');
     if (el.textContent !== s) el.textContent = s;
+  }
+  for (const el of monos) {
+    const s = String(vals[el.dataset.mono!] ?? '');
+    if (el.dataset.monoV !== s) { el.dataset.monoV = s; el.innerHTML = monoDigits(s); }
   }
   // toggleAttribute, not .hidden: SVG elements have no hidden property.
   for (const el of ifs) el.toggleAttribute('hidden', !vals[el.dataset.if!]);
@@ -163,12 +170,12 @@ function set(patch: Partial<State>) {
 
 // Countdowns: derived from the wall clock, so a throttled background tab
 // still shows the right time when it comes back. clockOffset corrects a
-// device whose clock is wrong (server time minus device time).
+// device whose clock is wrong (server time minus device time). Redrawn right
+// as the countdown's second changes (secondTicker), not on the device's own seconds.
 let clockOffset = 0;
-setInterval(() => {
-  const now = Date.now() + clockOffset;
-  if (Math.floor(now / 1000) !== Math.floor(state.now / 1000)) set({ now });
-}, 250);
+const clockNow = () => Date.now() + clockOffset;
+secondTicker(clockNow, () => countdownTarget(data), () => set({ now: clockNow() }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) set({ now: clockNow() }); });
 
 // ---- Bingo: the 5 picks being chosen survive the Twitch login redirect. ----
 function loadPick(): number[] {

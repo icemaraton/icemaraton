@@ -8,6 +8,7 @@ import { emptyData } from '../data/sample';
 import type { SiteData, TickerItem } from '../data/types';
 import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
+import { countdownTarget, secondTicker } from '../lib/tick';
 
 const params = new URLSearchParams(location.search);
 const show = new Set((params.get('show') ?? 'timer,goal,events').split(','));
@@ -216,5 +217,6 @@ if (params.has('demo')) {
     }
   });
 }
-setInterval(draw, 1000);
+// Redrawn right as the clock's second changes, so it ticks like real seconds (src/lib/tick.ts).
+secondTicker(Date.now, () => countdownTarget(data), draw);
 draw();
