@@ -2,6 +2,7 @@
 // Guided presentation of the whole product, for showing Iceman how it works.
 // Runs the real site, moderator page and overlay on the demo backend
 // (src/demo/backend.ts): nothing here touches the real database.
+import AssetRetry from '../components/AssetRetry.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
 import { getImage } from 'astro:assets';
@@ -15,6 +16,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 <html lang="ro">
   <head>
     <meta charset="utf-8" />
+    <AssetRetry />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Prezentare · ICEMARATON</title>

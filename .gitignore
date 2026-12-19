@@ -27,3 +27,5 @@ Thumbs.db
 # local preview config (machine-specific paths)
 .claude/launch.json
 .wrangler/
+# two-step deploy state (scripts/deploy.mjs): the live build and recent /_astro/ files
+.deploy/

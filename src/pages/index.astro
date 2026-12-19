@@ -1,4 +1,5 @@
 ---
+import AssetRetry from '../components/AssetRetry.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
 import '../styles/v2.css';
@@ -29,6 +30,7 @@ const ogUrl = new URL(ogImage.src, Astro.site);
 <html lang="ro" class="is-loading booting">
   <head>
     <meta charset="utf-8" />
+    <AssetRetry />
     <!-- The loader never outstays 2.5 s: if the live data is slow the page shows anyway. -->
     <script is:inline>setTimeout(function () { document.documentElement.classList.remove('booting'); }, 2500);</script>
     <!-- The first public_state call starts here, in parallel with the page's JS, instead of after it

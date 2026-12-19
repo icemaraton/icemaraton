@@ -24,6 +24,7 @@
 //   ?codeSecs=60                                  how long a secret code stays on screen
 //
 // Parameters combine: …/overlay/?pos=tl&scale=0.9&show=timer,events
+import AssetRetry from '../components/AssetRetry.astro';
 import '../styles/fonts.css';
 import { getImage } from 'astro:assets';
 import emote from '../../assets/emote.png';
@@ -35,6 +36,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
 <html lang="ro">
   <head>
     <meta charset="utf-8" />
+    <AssetRetry />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Overlay · ICEMARATON</title>

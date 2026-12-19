@@ -1,0 +1,23 @@
+---
+// Safety net for the moment right after a deploy (owner, 19 Dec 2026): if one of the page's own
+// /_astro/ scripts or styles fails to load (a Cloudflare location still on the previous version answers
+// 404), reload the page once after 2 s, a second time after 5 s, then stop. The counter clears when a
+// page has run for a minute, so a later deploy gets its retries too. The two-step deploy
+// (scripts/deploy.mjs) should make this rare; it matters most for OBS sources nobody watches.
+// Put it first in <head>, before the page's own scripts.
+---
+<script is:inline>
+(function () {
+  var K = 'ice-asset-retry';
+  function n() { try { return +(sessionStorage.getItem(K) || 0); } catch (e) { return 9; } }
+  addEventListener('error', function (e) {
+    var t = e.target, u = t && (t.src || t.href);
+    if (!u || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK') || u.indexOf('/_astro/') < 0) return;
+    var c = n();
+    if (c >= 2) return;
+    try { sessionStorage.setItem(K, String(c + 1)); } catch (e2) { return; }
+    setTimeout(function () { location.reload(); }, c ? 5000 : 2000);
+  }, true);
+  addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem(K); } catch (e) {} }, 60000); });
+})();
+</script>

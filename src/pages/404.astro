@@ -1,5 +1,6 @@
 ---
 // Served by Cloudflare for any address that doesn't exist (wrangler.jsonc: not_found_handling = "404-page").
+import AssetRetry from '../components/AssetRetry.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -8,6 +9,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 <html lang="ro">
   <head>
     <meta charset="utf-8" />
+    <AssetRetry />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Pagina nu există · ICEMARATON</title>

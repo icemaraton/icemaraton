@@ -2,6 +2,7 @@
 // Moderator page: run the subathon from here. Not linked from the public
 // page and not indexed. Everything on it needs a Twitch login with a
 // moderator account; the database checks that on every action.
+import AssetRetry from '../components/AssetRetry.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
 import { getImage } from 'astro:assets';
@@ -12,6 +13,7 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
 <html lang="ro">
   <head>
     <meta charset="utf-8" />
+    <AssetRetry />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="color-scheme" content="dark" />
