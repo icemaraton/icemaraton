@@ -619,11 +619,17 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       @media (prefers-reduced-motion: reduce) { .scc[data-state="double"] .scc-timer, .scc[data-state="double"] .scc-tasks { animation: none; } }
       body.calm .scc-q.new { animation: none; }
       @media (prefers-reduced-motion: reduce) { .scc-q.new { animation: none; } .scc-toast { transition: none; } }
+      /* «Scena de mobil» (?scene=mobile, src/scripts/scene-mobile.ts): the sponsor box and the timer alone. */
+      .ssp-spon { padding: 12px; }
+      .ssp-spon .scc-one { flex: 1 1 auto; }
+      /* the digits' same-width boxes are spans too: keep them out of the unit labels' style (.scc-cg span) */
+      .scc-cg b .dg { margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
     </style>
   </head>
   <body class="pos-tr">
     <!-- Slim strip -->
     <div class="scc" id="control" hidden></div>
+    <div class="scc" id="mobile" hidden></div>
     <div class="compact" id="compact">
       <div class="strip" id="strip">
         <div class="strip-row" data-part="timer">
@@ -727,6 +733,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       if (part && !overlayPieces.some((p) => p.id === part)) document.body.replaceChildren();
       else if (style === 'box' || style === 'strip') void import('../scripts/overlay-classic');
       else if (new URLSearchParams(location.search).get('scene') === 'control') void import('../scripts/scene-control');
+      else if (new URLSearchParams(location.search).get('scene') === 'mobile') void import('../scripts/scene-mobile');
       else void import('../scripts/overlay-scene');
     </script>
   </body>

@@ -1755,6 +1755,7 @@ function overlayHtml(): string {
   const base = location.origin + '/overlay/';
   const key = S.overlayKey;
   const control = base + '?scene=control';
+  const mobile = base + '?scene=mobile';
   const piece = (id: string, withKey: boolean) => base + '?' + [withKey && key ? `key=${key}` : '', `part=${id}`].filter(Boolean).join('&');
   const pieces = `<section class="card wide" id="overlay-piese">
     <h2>Piesele overlay-ului, una câte una ${tip('Browser Source la mărimea scrisă (de 2 ori mai mare, ca să fie clar), apoi micșorat în OBS la mărimea de pe ecran.\nLa final de link: &scale=1.2 mai mare, &calm=1 fără animații.')}</h2>
@@ -1764,9 +1765,11 @@ function overlayHtml(): string {
   </section>`;
   const bg = S.sceneBg;
   return pieces + `<section class="card wide" id="overlay">
-    <h2>Overlay OBS: scena întreagă ${tip('Un Browser Source 2560×1440, peste joc și cameră.')}</h2>
+    <h2>Overlay OBS: scena întreagă ${tip('Un Browser Source de mărimea scrisă, peste tot restul.')}</h2>
     <ul class="list"><li><span class="grow"><strong>Camera de control</strong> <span class="pill off">2560 × 1440</span> ${tip('2K: joc 1664×936 la 64,60; cameră 704×396 la 1792,60.\n1080p: joc 1248×702 la 48,45; cameră 528×297 la 1344,45.\n&frame=1 arată locurile.')}
-      <input class="field" readonly value="${esc(control)}" id="ov0" aria-label="Linkul scenei Camera de control" style="width:100%;margin-top:6px"></span><button class="btn-ghost" data-act="copyOv" data-i="0">Copiază</button></li></ul>
+      <input class="field" readonly value="${esc(control)}" id="ov0" aria-label="Linkul scenei Camera de control" style="width:100%;margin-top:6px"></span><button class="btn-ghost" data-act="copyOv" data-i="0">Copiază</button></li>
+      <li><span class="grow"><strong>Scena de mobil</strong> <span class="pill off">1920 × 1080</span> ${tip('Sponsorii stânga jos, timpul dreapta jos. Fără fundal.')}
+      <input class="field" readonly value="${esc(mobile)}" id="ov1" aria-label="Linkul scenei de mobil" style="width:100%;margin-top:6px"></span><span class="pair" style="flex-direction:column;align-items:stretch"><button class="btn-ghost" data-act="copyOv" data-i="1">Copiază</button><a class="btn btn-ghost" href="${esc(mobile + '&demo')}" target="_blank" rel="noopener">Previzualizare</a></span></li></ul>
     <h3 class="h3s">Fotografia de fundal ${tip('JPG, PNG sau WEBP, max. 10 MB, ideal 2560×1440.')}</h3>
     ${bg ? `<p style="margin:10px 0 0"><img class="scene-img" src="${esc(bg)}" alt="Fotografia de fundal"></p>` : '<p class="empty">Nicio fotografie.</p>'}
     <div class="row"><label class="btn btn-primary">${bg ? 'Schimbă fotografia' : 'Încarcă fotografia'}<input type="file" id="scene_file" accept="image/jpeg,image/png,image/webp" hidden></label>${bg ? '<button class="btn-ghost" data-act="sceneClear">Scoate fotografia</button>' : ''}</div>
