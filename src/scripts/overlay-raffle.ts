@@ -26,6 +26,7 @@ const ruleLine = (r: RaffleStage) => r.rule === 'points'
   ? `Puncte de canal: <b>${esc(rewardTitle(r.prize))}</b> · <b>${esc(new Intl.NumberFormat('ro-RO').format(r.cost ?? 0))}</b> puncte`
   : r.rule === 'discord' ? 'Intră pe <b>Discord</b>: o imagine și un text'
   : r.rule === 'legends' ? 'Intră <b>Legendele</b>: top 5 la donații, subs dăruite, biți și ore'
+  : r.rule === 'codes' ? `Intră cu <b>codul secret${r.sponsor ? ` ${esc(r.sponsor)}` : ''}</b> de pe stream`
   : r.rule === 'subs' ? 'Intră <b>abonații</b> de pe icemanlucky.ro'
   : r.rule === 'hours' ? `Intră cine are <b>${esc(String(r.hours ?? '').replace('.', ','))} ore privite</b>`
   : 'Intră toți de pe <b>icemanlucky.ro</b>';

@@ -1,7 +1,7 @@
 // «Joacă» → Tombole, per viewer (owner, 16 Dec 2026: «for each individual, where they have entries and how many…
 // we hide others»). One card per raffle with its own list: prize, sponsor, state, the ways in, and totals
 // (people, chances; no names). A viewer logged in with Twitch sees their own chances on each card, split by
-// where they came from (channel points or Discord, wheel tickets, outside list), and their share of the draw.
+// where they came from (channel points or Discord, wheel tickets, outside list, secret codes), and their share of the draw.
 // Public totals: public.raffle_lists (cached 15 s, migrations 20270101180000/190000); own entries:
 // public.my_raffles(). Loads when «Joacă» or «Comunitatea» comes near the screen, then every 20 s while one is on
 // screen. Also fills the «Tombola Legendelor» line under Top viewers.
@@ -14,7 +14,7 @@ interface Raffle {
   links?: PrizeLink[];
   open: boolean; atStart: boolean; wheel: boolean; external: boolean; winners: string[]; people: number; chances: number;
 }
-interface Mine { id: number; tw: number; wheel: number; ext: number; leg?: number; cats?: string[]; can: boolean; won: boolean }
+interface Mine { id: number; tw: number; wheel: number; ext: number; leg?: number; cats?: string[]; codes?: number; can: boolean; won: boolean }
 /** «Tombola Legendelor» (owner, 16 Dec 2026): top 5 of each top, one chance per place. */
 const LEGENDS: [string, string][] = [['donated', 'Top 5 donatori'], ['gifts', 'Top 5 subs dăruite'], ['bits', 'Top 5 biți'], ['hours', 'Top 5 viewers']];
 
@@ -87,12 +87,15 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
   if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
   if (r.rule === 'legends') for (const [k, label] of LEGENDS) w.push({ label, n: m?.cats?.includes(k) ? 1 : 0 });
+  // The daily code raffle (migration 20270101360000): one chance per code typed since the last draw.
+  if (r.rule === 'codes') w.push({ label: `Cod secret${r.sponsor ? ` ${r.sponsor}` : ''} pe stream`, n: m?.codes ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
   if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
   return w;
 }
 
 function state(r: Raffle): string {
+  if (r.rule === 'codes') return '<span class="rf-state on">Tragere zilnică</span>';
   if (r.winners.length) return '<span class="rf-state won">Tras la sorți</span>';
   if (!r.open) return '<span class="rf-state">Înscrieri închise</span>';
   if (r.atStart) return '<span class="rf-state">De la start</span>';
@@ -101,7 +104,7 @@ function state(r: Raffle): string {
 
 function card(r: Raffle): string {
   const m = loggedIn ? mine.get(r.id) : undefined;
-  const total = m ? m.tw + m.wheel + m.ext + (m.leg ?? 0) : 0;
+  const total = m ? m.tw + m.wheel + m.ext + (m.leg ?? 0) + (m.codes ?? 0) : 0;
   const name = (w: Way) => (w.href ? `<span>${esc(w.pre ?? '')}<a class="rf-link" href="${esc(w.href)}" target="_blank" rel="noopener">${esc(w.label)}</a></span>` : `<span>${esc(w.label)}</span>`);
   const list = ways(r, m).map((w) => loggedIn
     ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
@@ -113,7 +116,9 @@ function card(r: Raffle): string {
     else if (total) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span>${r.chances ? `<em>${pct(total, r.chances)} din tragere</em>` : ''}</p>`;
     else me = '<p class="rf-big zero"><strong>0</strong><span>șanse</span></p>';
   }
-  const winners = r.winners.length ? `<p class="rf-win">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: <b>${r.winners.map(esc).join(', ')}</b></p>` : '';
+  const winners = !r.winners.length ? ''
+    : r.rule === 'codes' ? `<p class="rf-win">Ultimul câștigător: <b>${esc(r.winners[r.winners.length - 1])}</b></p>`
+    : `<p class="rf-win">${r.winners.length === 1 ? 'Câștigător' : 'Câștigători'}: <b>${r.winners.map(esc).join(', ')}</b></p>`;
   return `<article class="rf-card${r.pinned === 'main' ? ' main' : ''}${total ? ' in' : ''}" aria-labelledby="rf-p${r.id}">
     <div class="rf-head">${state(r)}</div>
     <h4 id="rf-p${r.id}" class="rf-prize">${prizeLinks(r.prize, r.links)}</h4>
