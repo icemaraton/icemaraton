@@ -80,7 +80,7 @@ async function refresh() {
 }
 
 interface Way { label: string; n: number; href?: string; pre?: string }
-/** The outside list's tasks are on elodoku.com/events (owner, 18 Dec 2026; the label stays «elodoku.com»); tagged like the sponsor links. */
+/** The outside list's tasks are on elodoku.com/events (owner, 18 Dec 2026; the label is «Elodoku.com» since 19 Dec 2026); tagged like the sponsor links. */
 const ELODOKU = 'https://elodoku.com/events?utm_source=icemanlucky.ro&utm_medium=subathon&utm_campaign=icemaraton';
 function ways(r: Raffle, m: Mine | undefined): Way[] {
   const w: Way[] = [];
@@ -90,7 +90,7 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   // The daily code raffle (migration 20270101360000): one chance per code typed since the last draw.
   if (r.rule === 'codes') w.push({ label: `Cod secret${r.sponsor ? ` ${r.sponsor}` : ''} pe stream`, n: m?.codes ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
-  if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
+  if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'Elodoku.com', n: m?.ext ?? 0, href: ELODOKU });
   return w;
 }
 
