@@ -14,6 +14,7 @@ import type { LineGroup } from '../data/types';
 import { overlayPieces } from '../data/content';
 import { fmtInt, count, monoDigits } from '../lib/format';
 import { secondTicker } from '../lib/tick';
+import { proofCsv, proofFileName, type Proof } from './proof';
 
 const demo = new URLSearchParams(location.search).has('demo');
 let demoApi: DemoBackend | null = null;
@@ -82,6 +83,7 @@ const errors: Record<string, string> = {
   raffle_ended: 'Tombola e încheiată.',
   raffle_drawn: 'S-a tras deja: doar premiul se mai schimbă.',
   raffle_fixed: 'Tombola e fixă: nu se poate șterge.',
+  raffle_delete_entries: 'Are înscrieri: se poate doar încheia.',
   raffle_no_external: 'Tombola nu ia înscrieri de pe elodoku.com.',
   raffle_empty: 'Nu mai e nimeni pe listă.',
   need_2_16: 'Roata are între 2 și 16 felii.',
@@ -1628,11 +1630,12 @@ function tombolaHtml(): string {
         ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch && r.points_cost != null ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
         ${last ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
         ${r.on_stream ? `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="0">Scoate de pe stream</button>` : ''}
+        <button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă dovezile</button>
         <button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>
         ${!drawn && !r.pinned ? `<button class="btn-ghost btn-danger" data-act="raffleDel" data-id="${r.id}">Șterge</button>` : ''}
       </div></li>`;
   }).join('');
-  const endedRows = ended.map((r) => `<li><span class="grow"><strong>${esc(r.prize)}</strong>${r.sponsor ? ` <span class="muted">de la ${esc(r.sponsor)}</span>` : ''}<br><span class="muted">încheiată ${when(r.ended_at ?? null)}${r.draws.length ? ` · câștigători: ${r.draws.map((d) => esc(d.login)).join(', ')}` : ' · fără tragere'}</span></span></li>`).join('');
+  const endedRows = ended.map((r) => `<li><span class="grow"><strong>${esc(r.prize)}</strong>${r.sponsor ? ` <span class="muted">de la ${esc(r.sponsor)}</span>` : ''}<br><span class="muted">încheiată ${when(r.ended_at ?? null)}${r.draws.length ? ` · câștigători: ${r.draws.map((d) => esc(d.login)).join(', ')}` : ' · fără tragere'}</span></span><button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă dovezile</button></li>`).join('');
   return `<section class="card wide" id="tombola">
     <h2>Tombole ${tip(RAFFLE_HELP)}</h2>
     
@@ -2075,7 +2078,7 @@ function render() {
       </div>
       <h3 class="h3s">Tragerea la sorți ${tip('Se vede în sursa OBS Tragerea la sorți.')}</h3>
       <p class="muted" style="margin:0">${B.status.winners.length ? `${B.status.winners.length} cu bingo: ${B.status.winners.map((w) => esc(w.login)).join(', ')}` : 'Nimeni cu bingo încă.'}</p>
-      <div class="row"><button class="btn-primary" data-act="bingoDraw" ${B.status.winners.length && !bingoPicksOpen() ? '' : 'disabled'}>Trage la sorți</button>${B.status.draws.length ? '<button class="btn-ghost" data-act="bingoReplay">Arată din nou pe stream</button>' : ''}</div>
+      <div class="row"><button class="btn-primary" data-act="bingoDraw" ${B.status.winners.length && !bingoPicksOpen() ? '' : 'disabled'}>Trage la sorți</button>${B.status.draws.length ? '<button class="btn-ghost" data-act="bingoReplay">Arată din nou pe stream</button>' : ''}<button class="btn-ghost" data-act="proofDownload">Descarcă dovezile</button></div>
       ${B.status.draws.length ? `<p style="margin:10px 0 0">Extrași: ${B.status.draws.map((d) => `<strong>${esc(d.login)}</strong>${d.drawn_at ? ` <span class="muted">(${when(d.drawn_at)})</span>` : ''}`).join(' · ')}</p>` : ''}
       <h3 class="h3s">Ore și premiu </h3>
       <div class="fgrid">
@@ -2401,6 +2404,21 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     if (won) alert(`Câștigător: ${won}.`);
   },
   bingoReplay: () => call('mod_bingo_replay', {}, 'Pe stream din nou.'),
+  proofDownload: async (el) => {
+    if (demoApi) { say('În demo nu sunt dovezi.'); return; }
+    const id = el.dataset.id ? Number(el.dataset.id) : null;
+    const { data, error } = await db.rpc('mod_proof', { p_raffle: id });
+    if (error) { say(`Eroare: ${error.message}`, true); return; }
+    const p = data as Proof;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([proofCsv(p)], { type: 'text/csv;charset=utf-8' }));
+    a.download = proofFileName(p);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    say(`Descărcat: ${p.log.length} rânduri.`);
+  },
   double: () => call('mod_double_hour', { p_from: fromLocal(val('dblFrom')), p_minutes: num('dblMin'), p_sponsor: val('dblSponsor') }, 'Ora dublă programată.'),
   doubleNow: () => call('mod_double_hour', { p_from: new Date().toISOString(), p_minutes: num('dblMin') || 60, p_sponsor: val('dblSponsor') }, 'Ora dublă a început.'),
   end: () => openEndDialog(),
