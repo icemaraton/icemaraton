@@ -23,6 +23,10 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       /* Scrolling: dark, slim, square scrollbars everywhere on the console (page, menu, text
          areas), never the light system ones; the thumb lights up ice blue only while used. */
       :root { color-scheme: dark; scrollbar-color: #23415E #080B10; }
+      /* «Versiune nouă»: an old /mod tab after a deploy (src/scripts/version-check.ts). */
+      .ver-bar { position: fixed; z-index: 1000; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 10px 10px 18px; background: #0B121C; border: 1px solid var(--ice); box-shadow: 0 10px 40px rgba(0, 0, 0, .6); font-weight: 700; color: #F2F5FA; }
+      .ver-bar span { white-space: nowrap; }
+      .ver-bar .btn-primary { min-height: 44px; padding: 0 18px; }
       * { scrollbar-width: thin; scrollbar-color: #23415E transparent; }
       ::-webkit-scrollbar { width: 10px; height: 10px; }
       ::-webkit-scrollbar-track { background: #080B10; }
@@ -721,6 +725,8 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
     <script>
       import '../scripts/mod';
       import '../scripts/newTab';
+      import { watchVersion } from '../scripts/version-check';
+      watchVersion();
     </script>
   </body>
 </html>
