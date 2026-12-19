@@ -4,7 +4,7 @@
 
 import { DemoBackend } from '../demo/backend';
 import { derive, initialState } from '../lib/derive';
-import { fmtInt } from '../lib/format';
+import { fmtInt, monoDigits } from '../lib/format';
 
 const api = new DemoBackend();
 const HOUR = 3_600_000;
@@ -304,7 +304,8 @@ document.querySelector('.sim')!.addEventListener('click', (e) => {
 // ---- Header readout + background jobs --------------------------------------
 function readout() {
   const v = derive({ ...initialState(), now: Date.now() }, api.toSiteData());
-  document.getElementById('r-clock')!.textContent = v.navClock;
+  const clock = document.getElementById('r-clock')!;
+  if (clock.dataset.v !== v.navClock) { clock.dataset.v = v.navClock; clock.innerHTML = monoDigits(v.navClock); }
   const badge = document.getElementById('r-badge')!;
   badge.textContent = v.statusText;
   badge.classList.toggle('live', v.isLive);

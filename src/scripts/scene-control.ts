@@ -18,6 +18,7 @@ import { visibleSponsors } from '../lib/sponsorViews';
 import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
 import { countdownTarget, secondTicker } from '../lib/tick';
+import { monoDigits } from '../lib/format';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -116,7 +117,11 @@ function drawTimer() {
   const tagState = test && st === 'live' ? 'test' : st;
   if (tag.dataset.state !== tagState) tag.dataset.state = tagState;   // only on a change: the attribute restyles the whole scene
   setText($('[data-by]'), st === 'double' && d.doubleSponsor ? `de la ${d.doubleSponsor}` : '');
-  [v.dd, v.hh, v.mm, v.ss].forEach((x, i) => setText($(`[data-cg="${i}"]`), x));
+  // Each digit in a same-width box, so the seconds never shift sideways (the font has no fixed-width figures).
+  [v.dd, v.hh, v.mm, v.ss].forEach((x, i) => {
+    const el = $(`[data-cg="${i}"]`);
+    if (el.dataset.v !== x) { el.dataset.v = x; el.innerHTML = monoDigits(x); }
+  });
   if (root.dataset.state !== st) { if (st === 'frozen') freezeIce(true); else if (root.dataset.state === 'frozen') freezeIce(false); }
   if (root.dataset.state !== st) root.dataset.state = st;
   // The whole sum raised so far (not the step to the next milestone).

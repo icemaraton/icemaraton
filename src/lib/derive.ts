@@ -505,7 +505,8 @@ export function derive(s: State, d: SiteData) {
 
   // «Ce poți face acum» (DESIGN.md §4, V5): up to three things this viewer can do right now,
   // built only from what the page already knows. Only while live; nothing invented, no urgency.
-  type NextTile = { key: string; title: string; text: string; href?: string; action?: string };
+  // clock: a ticking time after the text, drawn with same-width digits (views.nextRow).
+  type NextTile = { key: string; title: string; text: string; clock?: string; href?: string; action?: string };
   const bingoDate = B.closesAt !== null ? dateRo(B.closesAt) : '';
   const bingoOpenDate = B.opensAt !== null ? dateRo(B.opensAt) : '';
   const bingoTile: NextTile = {
@@ -518,8 +519,9 @@ export function derive(s: State, d: SiteData) {
       : saved !== null && !isOut ? `${hits} / 5 întâmplate` : 'Alegerile s-au închis',
   };
   const voteText = !round ? '' : roundOpen
-    ? (myVote ? `Runda ${round.number} · ai votat · se închide în ${roundLeft}` : `Runda ${round.number} · se închide în ${roundLeft}`)
+    ? (myVote ? `Runda ${round.number} · ai votat · se închide în ` : `Runda ${round.number} · se închide în `)
     : `Runda ${round.number} s-a închis · urmează una nouă`;
+  const voteClock = round && roundOpen ? roundLeft : undefined;
   const wheelTile: NextTile = {
     key: 'wheel', href: '#roata', title: 'Roata lui Lucky',
     text: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? 'Ai 1 rotire'
@@ -531,7 +533,7 @@ export function derive(s: State, d: SiteData) {
     ? [
         { key: 'login', action: 'login', title: 'Conectează-te cu Twitch', text: 'Pentru bingo, vot, roată și contribuția ta' },
         bingoTile,
-        ...(round ? [{ key: 'vote', href: '#vote', title: 'Votul abonaților', text: voteText }] : []),
+        ...(round ? [{ key: 'vote', href: '#vote', title: 'Votul abonaților', text: voteText, clock: voteClock }] : []),
       ]
     : isNonsub
     ? [
@@ -541,7 +543,7 @@ export function derive(s: State, d: SiteData) {
       ]
     : [
         wheelTile,
-        ...(round ? [{ key: 'vote', href: '#vote', title: 'Votul abonaților', text: voteText }] : []),
+        ...(round ? [{ key: 'vote', href: '#vote', title: 'Votul abonaților', text: voteText, clock: voteClock }] : []),
         bingoTile,
       ];
 

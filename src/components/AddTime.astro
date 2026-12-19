@@ -25,7 +25,7 @@ const hasDonate = !!site.links.donate && site.links.donate !== '#';
         <div class="calc-grid" role="radiogroup" aria-labelledby="calc-title" data-region="calcOpts" set:html={views.calcOpts(v)} />
         <div class="calc-row" aria-live="polite">
           <p class="calc-add" data-text="calcAdd">{v.calcAdd}</p>
-          <p {...iff('calcAtOn')} style="margin: 4px 0 0; font-size: 13px; color: #AEB8C7">Timerul ar sări la <strong data-text="calcAt" style={`color: #F2F5FA; font-family: ${cond}; font-size: 16px`}>{v.calcAt}</strong></p>
+          <p {...iff('calcAtOn')} style="margin: 4px 0 0; font-size: 13px; color: #AEB8C7">Timerul ar sări la <strong data-mono="calcAt" style={`color: #F2F5FA; font-family: ${cond}; font-size: 16px`}>{v.calcAt}</strong></p>
         </div>
         <p style={`margin: 4px 0 0; font-family: ${cond}; font-weight: 800; font-style: italic; font-size: 18px; color: #F2F5FA`}>≈ <span data-text="calcFun">{v.calcFun}</span></p>
         <p {...iff('hasCalcNote')} data-text="calcNote" style="margin: 10px 0 0; padding: 8px 10px; border-left: 2px solid var(--ice); background: rgba(63, 208, 255, 0.06); font-size: 13px; line-height: 1.4; color: #C9D2DF">{v.calcNote}</p>

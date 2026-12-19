@@ -12,7 +12,8 @@ import { esc } from '../lib/views';
 import { FALLBACK_LINE, lineGroups, MAX_LINE, MIN_LINES } from '../data/content';
 import type { LineGroup } from '../data/types';
 import { overlayPieces } from '../data/content';
-import { fmtInt, count } from '../lib/format';
+import { fmtInt, count, monoDigits } from '../lib/format';
+import { secondTicker } from '../lib/tick';
 
 const demo = new URLSearchParams(location.search).has('demo');
 let demoApi: DemoBackend | null = null;
@@ -967,7 +968,7 @@ function barHtml(): string {
   const hm = (iso: string) => new Date(iso).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' });
   return `${brand}<span class="sep"></span>
     <span class="pill ${live ? 'bad' : 'off'} skew">${live ? 'LIVE' : t.status === 'ended' || t.status === 'live' ? 'ÎNCHEIAT' : 'CURÂND'}</span>
-    <span class="bar-clock" data-left>${live ? left(Date.parse(t.ends_at) - (frozen ? Date.parse(t.paused_until) : now)) : '—'}</span>
+    <span class="bar-clock" data-left>${live ? monoDigits(left(Date.parse(t.ends_at) - (frozen ? Date.parse(t.paused_until) : now))) : '—'}</span>
     ${live && frozen ? `<span class="chip frost">ÎNGHEȚAT PÂNĂ LA ${esc(when(t.paused_until))}</span>` : ''}
     ${dbl ? `<span class="chip dbl">ORA DUBLĂ ${dblNow ? `×2 PÂNĂ LA ${hm(t.double_until)}` : esc(when(t.double_from))}${t.double_sponsor ? ` · ${esc(String(t.double_sponsor).toUpperCase())}` : ''}</span>` : ''}
     ${(() => { const c = S.codes.find((x) => x.expires_at && Date.parse(x.expires_at) > now); return c ? `<span class="chip run">COD ${esc(c.code)} · ${c.claims}${c.max ? `/${c.max}` : ''}</span>` : ''; })()}
@@ -996,7 +997,7 @@ function dashHtml(t: Record<string, any>, live: boolean, remaining: number, now:
   const chatters = S.health?.watch?.chatters;
   const kpi = (k: string, v: string, sub: string, extra = '') => `<div class="kpi"><div class="kl">${k}</div><div class="kv"${k === 'TIMP RĂMAS' && live ? ' data-left' : ''}>${v}</div>${extra}<div class="ks">${sub}</div></div>`;
   const kpis = `<section class="kpis" aria-label="Pe scurt">
-    ${kpi('TIMP RĂMAS', live ? left(remaining) : t.status === 'ended' ? 'Încheiat' : '—', live ? `Final programat ${esc(shortWhen(t.scheduled_end))}` : `Start ${esc(when(t.starts_at))}`)}
+    ${kpi('TIMP RĂMAS', live ? monoDigits(left(remaining)) : t.status === 'ended' ? 'Încheiat' : '—', live ? `Final programat ${esc(shortWhen(t.scheduled_end))}` : `Start ${esc(when(t.starts_at))}`)}
     ${kpi('STRÂNS', `${fmtInt(raised)} €`, next ? `Următorul milestone la ${fmtInt(next.threshold)} €` : 'Toate milestone-urile deblocate', `<div class="kbar"><span style="width:${pct.toFixed(1)}%"></span></div>`)}
     ${kpi('SUBS', fmtInt(Number(S.stats?.subs ?? 0)), `${fmtInt(Number(S.stats?.bits ?? 0))} biți`)}
     ${kpi('ÎN CHAT', chatters !== undefined && chatters !== null ? fmtInt(Number(chatters)) : '—', 'numărat la 5 minute')}
@@ -2770,14 +2771,16 @@ document.addEventListener('input', (e) => {
   if (box && !box.querySelector('[data-act="goalCancel"]')) box.insertAdjacentHTML('beforeend', '<button class="btn-ghost" data-act="goalCancel">Renunță</button><span class="muted">Modificări nesalvate</span>');
 });
 
-// Live countdown in the bar and the timer card, plus realtime refresh.
-setInterval(() => {
+// Live countdown in the bar and the timer card: redrawn right as its second changes (src/lib/tick.ts),
+// each digit in a same-width box so the seconds never shift sideways.
+secondTicker(Date.now, () => (S.timer?.status === 'live' && S.timer.ends_at ? Date.parse(S.timer.ends_at) : null), () => {
   const t = S.timer;
   if (t?.status !== 'live' || !t.ends_at) return;
   const now = Date.now();
   const ms = Date.parse(t.ends_at) - (t.paused_until && Date.parse(t.paused_until) > now ? Date.parse(t.paused_until) : now);
-  document.querySelectorAll<HTMLElement>('[data-left]').forEach((el) => { el.textContent = left(ms); });
-}, 1000);
+  const html = monoDigits(left(ms));
+  document.querySelectorAll<HTMLElement>('[data-left]').forEach((el) => { if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } });
+});
 
 // Pages: the hash names a section (#bingo); its group's page opens and scrolls to it.
 let scrollTo = decodeURIComponent(location.hash.slice(1));

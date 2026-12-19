@@ -6,7 +6,7 @@
 // come from Twitch and the backend.
 
 import type { Vals } from './derive';
-import { brandColor, safeUrl } from './format';
+import { brandColor, monoDigits, safeUrl } from './format';
 import { badgeDefs, badgeIcons, PRISM, rankColors, tierColors } from '../data/content';
 
 export function esc(v: unknown): string {
@@ -245,7 +245,7 @@ function heroRecent(v: Vals): string {
 /** «Ce poți face acum»: one tile per thing the viewer can do now (links to the section, or the login button). */
 function nextRow(v: Vals): string {
   return v.nextTiles.map((t) => {
-    const inner = `<b>${esc(t.title)}</b><span>${esc(t.text)}</span>`;
+    const inner = `<b>${esc(t.title)}</b><span>${esc(t.text)}${t.clock ? monoDigits(t.clock) : ''}</span>`;
     return t.action
       ? `<button type="button" class="nr-tile nr-login" data-action="${esc(t.action)}" data-key="nr-${esc(t.key)}">${inner}</button>`
       : `<a class="nr-tile" href="${esc(t.href)}" data-key="nr-${esc(t.key)}">${inner}</a>`;
