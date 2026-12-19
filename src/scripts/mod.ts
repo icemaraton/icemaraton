@@ -807,7 +807,7 @@ function waiting(id: string): { n: number; warn?: boolean } {
     case 'replici': return { n: lineGroups.filter((g) => !lineInfo(g.id).ok).length, warn: true };
     case 'milestones': return { n: S.goals.filter((g) => raised >= g.threshold && !g.done_at).length };
     case 'vot': return { n: S.suggestions.length + S.scheduled.length };
-    case 'premii': return { n: S.due.due.length };
+    case 'premii': return { n: dueRows(S.due.due).length };
     case 'sarcini': return { n: S.tasks?.pending ?? 0 };
     case 'tombola': return { n: S.raffles.filter((r) => !r.ended_at).reduce((a, r) => a + (r.reward_error && r.reward_error !== 'test' ? 1 : 0)
       + (r.discord_error ? 1 : 0) + (r.posts_pending ?? 0), 0) };
@@ -1358,7 +1358,31 @@ function spPayload(id: string) {
 const KIND_NAME: Record<string, string> = { roata: 'Roata', bingo: 'Bingo', tombola: 'Tombolă' };
 const KIND_WHERE: Record<string, string> = { roata: 'Câștigat la roată', bingo: 'Câștigat la bingo', tombola: 'Câștigat la tombolă' };
 const kindPill = (k: string) => `<span class="pill ${k === 'roata' ? 'ok' : k === 'bingo' ? 'white' : 'off'}">${KIND_NAME[k] ?? esc(k)}</span>`;
-function dueRow(p: DueItem): string {
+/** Exercise slices of the wheel (owner, 20 Dec 2026: «single entries will be hard to tick»): flotări, abdomene and
+ *  genoflexiuni are summed into one row each («Flotări: 7») with one «Dat» for all of them. Other wins stay one row each. */
+const EXERCISES: [RegExp, string][] = [[/flot/i, 'Flotări'], [/abdom/i, 'Abdomene'], [/genoflex/i, 'Genoflexiuni']];
+interface DueBundle { bundle: string; ids: number[]; sum: number; at: string }
+type DueRowItem = DueItem | DueBundle;
+const isBundle = (x: DueRowItem): x is DueBundle => 'bundle' in x;
+function dueRows(list: DueItem[]): DueRowItem[] {
+  const out: DueRowItem[] = [];
+  const groups = new Map<string, DueBundle>();
+  for (const p of list) {
+    const ex = p.kind === 'roata' ? EXERCISES.find(([re]) => re.test(p.prize ?? '')) : undefined;
+    if (!ex) { out.push(p); continue; }
+    let g = groups.get(ex[1]);
+    if (!g) { g = { bundle: ex[1], ids: [], sum: 0, at: p.at }; groups.set(ex[1], g); out.push(g); }
+    g.ids.push(p.id);
+    g.sum += Number(/^\s*\+?\s*(\d+)/.exec(p.prize ?? '')?.[1] ?? 1);
+    if (p.at > g.at) g.at = p.at;
+  }
+  return out;
+}
+const bundleBtn = (b: DueBundle, label = 'Dat') => `<button class="btn-primary" data-act="givenMany" data-ids="${b.ids.join(',')}">${label}</button>`;
+function dueRow(x: DueRowItem): string {
+  if (isBundle(x)) return `<li>${kindPill('roata')}<span class="grow"><strong>${esc(x.bundle)}: ${fmtInt(x.sum)}</strong><br><span class="muted">Câștigat la roată · ultima ${when(x.at)}</span></span>
+    ${bundleBtn(x)}</li>`;
+  const p = x;
   return `<li>${kindPill(p.kind)}<span class="grow"><strong>${esc(p.login)}</strong> · ${esc(p.prize ?? '')}${p.sponsor ? ` <span class="muted">de la ${esc(p.sponsor)}</span>` : ''}<br><span class="muted">${KIND_WHERE[p.kind]} ${when(p.at)}</span></span>
     <button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Dat</button></li>`;
 }
@@ -1689,8 +1713,10 @@ function todoHtml(): string {
   for (const d of (S.health?.skipped ?? []) as { id: string; user: string; amount: number; currency: string; at: string }[]) {
     items.push({ tag: 'DONAȚIE', cls: 'warn', t: `${d.user} · ${d.amount} ${d.currency}`, d: `Nu e în euro (${when(d.at)}).`, btn: `<button class="btn-ghost" data-act="skipDone" data-id="${esc(d.id)}">Am rezolvat</button>` });
   }
-  const due = S.due.due;
-  for (const p of due.slice(0, 3)) items.push({ tag: 'PREMIU', cls: 'ok', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`, btn: `<button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Am dat premiul</button>` });
+  const due = dueRows(S.due.due);
+  for (const p of due.slice(0, 3)) items.push(isBundle(p)
+    ? { tag: 'PREMIU', cls: 'ok', t: `${p.bundle}: ${fmtInt(p.sum)}`, d: `Câștigat la roată · ultima ${when(p.at)}`, btn: bundleBtn(p, 'Am dat premiul') }
+    : { tag: 'PREMIU', cls: 'ok', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`, btn: `<button class="btn-primary" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Am dat premiul</button>` });
   if (due.length > 3) items.push({ tag: 'PREMII', cls: 'ok', t: `Încă ${due.length - 3} premii de dat`, d: '', btn: '<a class="btn btn-ghost" href="#premii">Vezi toate</a>' });
   for (const c of S.scheduled) items.push({ tag: 'PROVOCARE', cls: 'white', t: c.title, d: `A câștigat votul${c.scheduled_for ? ` · ${c.scheduled_for}` : ''}`, btn: '<a class="btn btn-ghost" href="#provocari">Marchează făcută</a>' });
   S.goals.forEach((g, i) => { if (raised >= g.threshold && !g.done_at) items.push({ tag: 'MILESTONE', cls: 'white', t: `${pad(i + 1)} · ${g.title}`, d: 'Deblocat.', btn: '<a class="btn btn-ghost" href="#milestones">Marchează făcut</a>' }); });
@@ -1729,7 +1755,9 @@ function streamerTasks(): STask[] {
   }
   for (const r of S.raffles) if (!r.ended_at && r.entries_closed_at && !r.draws.length && r.rule !== 'codes') out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize, d: `Înscrieri închise · ${fmtInt(r.pool)} pe listă`,
     act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>Trage la sorți</button>` });
-  for (const p of S.due.due) out.push({ kind: 'PREMIU', cls: 'off', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`,
+  for (const p of dueRows(S.due.due)) out.push(isBundle(p)
+    ? { kind: 'PREMIU', cls: 'off', t: `${p.bundle}: ${fmtInt(p.sum)}`, d: `Câștigat la roată · ultima ${when(p.at)}`, act: bundleBtn(p) }
+    : { kind: 'PREMIU', cls: 'off', t: `${p.login} · ${p.prize ?? ''}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`,
     act: `<button class="btn-ghost" data-act="given" data-kind="${p.kind}" data-id="${p.id}">Dat</button>` });
   return out;
 }
@@ -2213,8 +2241,8 @@ function render() {
       const D = S.due;
       return `
     <section class="card wide" id="premii">
-      <div class="card-head"><h2>Premii de dat ${tip('Apasă Dat după ce l-a primit.')}</h2><span class="head-stat"><strong>${D.due.length}</strong> de dat</span></div>
-      ${D.due.length ? `<ul class="list">${D.due.map(dueRow).join('')}</ul>` : '<p class="empty">Toate premiile au fost date.</p>'}
+      <div class="card-head"><h2>Premii de dat ${tip('Apasă Dat după ce l-a primit.')}</h2><span class="head-stat"><strong>${dueRows(D.due).length}</strong> de dat</span></div>
+      ${D.due.length ? `<ul class="list">${dueRows(D.due).map(dueRow).join('')}</ul>` : '<p class="empty">Toate premiile au fost date.</p>'}
       ${D.given.length ? `<details class="more" style="margin-top:14px"><summary>Date recent (${D.given.length})</summary><ul class="list">${D.given.map((g) => `<li>${kindPill(g.kind)}<span class="grow"><strong>${esc(g.login)}</strong> · ${esc(g.prize ?? '')}<br><span class="muted">dat ${when(g.given_at)}${g.by ? `, de ${esc(g.by)}` : ''}</span></span></li>`).join('')}</ul></details>` : ''}
     </section>`;
     },
@@ -2518,6 +2546,24 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
   approve: (el) => call('mod_review_suggestion', { p_id: Number(el.dataset.id), p_approve: true }, 'Aprobată.'),
   reject: (el) => call('mod_review_suggestion', { p_id: Number(el.dataset.id), p_approve: false }, 'Respinsă.'),
   given: (el) => call('mod_prize_given', { p_kind: el.dataset.kind, p_id: Number(el.dataset.id) }, 'Premiu marcat ca dat.'),
+  // A bundle of exercise wins (dueRows): every spin in it marked given, 10 at a time.
+  givenMany: async (el) => {
+    const ids = (el.dataset.ids ?? '').split(',').map(Number).filter((n) => n > 0);
+    if (!ids.length) return;
+    (el as HTMLButtonElement).disabled = true;
+    const one = async (id: number) => {
+      if (demoApi) { demoApi.rpc('mod_prize_given', { p_kind: 'roata', p_id: id }); return; }
+      const { error } = await db.rpc('mod_prize_given', { p_kind: 'roata', p_id: id });
+      if (error) throw error;
+    };
+    try {
+      for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(one));
+      say('Date.');
+    } catch (err) {
+      say(`Eroare: ${(err as Error).message}`, true);
+    }
+    void load();
+  },
   raffleAdd: () => {
     const rule = val('rfRule');
     if (!val('rfPrize').trim()) return say('Scrie premiul.', true);
