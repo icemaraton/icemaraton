@@ -1374,7 +1374,7 @@ const RAFFLE_HELP = 'Gratuită. Streamerul nu e pe listă. O singură tombolă p
 function raffleTicks(prefix: string, r?: Raffle): string {
   const sw = (key: string, on: boolean, text: string) => `<label class="opt"><input type="checkbox" class="sw" id="${prefix}${key}" data-raffle-rule="${prefix}"${on ? ' checked' : ''}><span class="opt-t">${text}</span></label>`;
   return `<div class="rf-ticks">
-      ${sw('Mods', !!r?.include_mods, 'Intră și moderatorii')}
+      ${sw('Mods', r ? !!r.include_mods : true, 'Intră și moderatorii')}
       ${sw('Past', r ? r.allow_past_winners !== false : true, 'Intră și câștigătorii altor tombole')}
       ${sw('Repeat', !!r?.allow_repeat, 'Poate câștiga de mai multe ori')}
     </div>`;
