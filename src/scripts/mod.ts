@@ -69,6 +69,8 @@ const errors: Record<string, string> = {
   no_free_code: 'Nu mai sunt coduri libere. Pune mai multe caractere.',
   bad_word: 'Cuvântul: 4–16 litere sau cifre.',
   code_used: 'Codul a mai fost folosit. Alege altul.',
+  bad_interval: 'Intervalul: între 0,5 și 24 de ore, «de la» cel mult cât «până la».',
+  too_many_words: 'Cel mult 300 de cuvinte.',
   points_need_sponsor: 'Scrie la Oferit de al cui e punctul.',
   bad_kind: 'Alege ce dă codul.',
   bad_clip: 'Linkul începe cu https://',
@@ -335,6 +337,8 @@ let S: {
   codes: { id: number; kind?: 'spin' | 'points'; code: string; sponsor: string | null; shown_at: string | null; expires_at: string | null; claims: number; max?: number | null; screen?: number }[];
   codePoints: { sponsor: string | null; people: number; points: number; rows: { name: string; points: number }[] }[];
   codeOpts: { chars: 'mixed' | 'digits' | 'letters'; len: number; minutes: number; screen: number; max: number | null } | null;
+  /** Automatic secret code (migration 20270101410000). */
+  autoCode: AutoCode | null;
   overlayKey: string | null;
   report: any;
   bingo: {
@@ -377,7 +381,7 @@ let S: {
   rSwap: number | null;
   /** The level picked for a round opened by hand (null = the auto round's level). */
   voteLevel: string | null;
-} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, overlayKey: null, report: null };
+} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, autoCode: null, overlayKey: null, report: null };
 /** Bingo phase (as private.bingo_phase): moderators open and close it; no ticks until the close (owner, 24 Nov). */
 const bingoPhase = (): 'soon' | 'open' | 'closed' => {
   const B = S.bingo;
@@ -493,7 +497,7 @@ async function load() {
   }
   const anyDb = db as any;
   // Everything /mod shows, requested at once (one round trip instead of a chain of ten).
-  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles, codeOpts, codePts], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus]] = await Promise.all([
+  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles, codeOpts, codePts, autoCode], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus]] = await Promise.all([
     knownMod ? meQuery : Promise.resolve(null),
     Promise.all([
     db.rpc('mod_status'),
@@ -509,7 +513,7 @@ async function load() {
     ]),
     Promise.all([
       db.from('prizes').select('short_label, full_label, win_label, sponsor, is_win, weight, raffle_id').order('position'),
-      db.rpc('mod_codes'), db.rpc('mod_overlay_key'), db.rpc('mod_sponsor_report'), anyDb.rpc('mod_raffles'), anyDb.rpc('mod_code_options'), anyDb.rpc('mod_code_points'),
+      db.rpc('mod_codes'), db.rpc('mod_overlay_key'), db.rpc('mod_sponsor_report'), anyDb.rpc('mod_raffles'), anyDb.rpc('mod_code_options'), anyDb.rpc('mod_code_points'), anyDb.rpc('mod_auto_code'),
     ]),
     anyDb.rpc('mod_health'), anyDb.rpc('mod_autopilot'), anyDb.rpc('mod_sponsors'),
     anyDb.rpc('public_state', { p_have: {} }), anyDb.rpc('mod_chat_status'),
@@ -536,6 +540,7 @@ async function load() {
   S.codes = (codes.data ?? []) as typeof S.codes;
   S.codePoints = (codePts.data ?? []) as typeof S.codePoints;
   S.codeOpts = (codeOpts.data as typeof S.codeOpts) ?? null;
+  S.autoCode = (autoCode.data as AutoCode | null) ?? null;
   S.overlayKey = (okey.data as string | null) ?? null;
   S.report = report.data ?? null;
   S.goals = (goals.data ?? []) as typeof S.goals;
@@ -709,6 +714,38 @@ const ICONS: Record<string, string> = {
   streamer: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z',
 };
 /** HH:MM, Romania time. */
+// ---- Cod secret automat (owner, 20 Dec 2026): a «rotire bonus» code by itself every random interval ----
+interface AutoCode { on: boolean; minMinutes: number; maxMinutes: number; validMinutes: number; screenSecs: number; maxClaims: number | null;
+  sponsor: string | null; nextAt: string | null; lastAt: string | null; lastError: string | null; by: string | null; words: { w: string; used: boolean }[] }
+const hrs = (m: number) => String(Math.round((m / 60) * 100) / 100).replace('.', ',');
+function autoCodeHtml(): string {
+  const a = S.autoCode;
+  if (!a) return '';
+  const free = a.words.filter((w) => !w.used), used = a.words.filter((w) => w.used);
+  const draft = free.map((w) => w.w).join('\n');
+  const next = a.on && a.nextAt ? (Date.parse(a.nextAt) <= Date.now() ? 'la următorul LIVE' : `${shortWhen(a.nextAt)}`) : '';
+  return `<section class="card wide" id="auto-code">
+    <div class="card-head"><h2>Cod secret automat ${tip('Rotire bonus. Doar cât e LIVE și streamerul e pe Twitch.')}</h2>
+      <span class="head-stat">${a.on ? `<span class="pill ok">Pornit</span>${next ? ` următorul: <strong>${esc(next)}</strong>` : ''}` : '<span class="pill off">Oprit</span>'}</span></div>
+    ${a.lastError ? `<p class="hint" style="color:var(--warn,#FFB020)">Eroare: ${esc(a.lastError)}</p>` : ''}
+    <div class="row">
+      <label class="inline">Interval de la (ore)<input class="field" type="number" inputmode="decimal" id="acMin" value="${hrs(a.minMinutes).replace(',', '.')}" min="0.5" max="24" step="0.25"></label>
+      <label class="inline">până la (ore)<input class="field" type="number" inputmode="decimal" id="acMax" value="${hrs(a.maxMinutes).replace(',', '.')}" min="0.5" max="24" step="0.25"></label>
+      <label class="inline">Valabil (min)<input class="field" type="number" inputmode="numeric" id="acValid" value="${a.validMinutes}" min="1" max="60"></label>
+      <label class="inline">Pe ecran (sec)<input class="field" type="number" inputmode="numeric" id="acScreen" value="${a.screenSecs}" min="10" max="600"></label>
+      <label class="inline">Câte intrări<input class="field" type="number" inputmode="numeric" id="acClaims" value="${a.maxClaims ?? ''}" min="1" placeholder="oricâte"></label>
+      <label class="inline" style="flex:1 1 180px">Oferit de<input class="field" id="acSponsor" list="sponsorNames" value="${esc(a.sponsor ?? '')}" maxlength="60" placeholder="opțional"></label>
+    </div>
+    <h3 class="h3s">Cuvinte (${free.length} rămase) ${tip('Unul pe rând, 4–16 litere sau cifre. Fiecare se folosește o dată. Fără cuvinte: cod la întâmplare.')}</h3>
+    <textarea class="field" id="acWords" rows="5" style="width:100%" placeholder="FULG&#10;VISCOL&#10;ICEMAN" aria-label="Cuvinte, unul pe rând" autocapitalize="characters" spellcheck="false">${esc(draft)}</textarea>
+    ${used.length ? `<p class="muted" style="margin:6px 0 0">Folosite: ${used.map((w) => `<s>${esc(w.w)}</s>`).join(', ')}</p>` : ''}
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="acOn"${a.on ? ' checked' : ''}> Pornit</label>
+      <button class="btn-primary" data-act="autoCodeSave">Salvează</button>
+      ${a.on ? '<button class="btn-ghost" data-act="autoCodeNow">Următorul acum</button>' : ''}
+    </div>
+  </section>`;
+}
 const hmRo = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' }) : '—');
 // ---- Autopilot helpers ----
 /** The preparation checklist (shared between moderators; some items the site checks by itself). */
@@ -781,7 +818,7 @@ const GROUPS: { id: string; name: string; title: string; lead: string; items: [s
 /** Cards shown together with a menu item (an anchor of a bundled card opens its item). */
 const BUNDLE: Record<string, string[]> = { vot: ['vot', 'provocari', 'propuneri', 'pilot', 'lista'], cronometru: ['streamer', 'cronometru'] };
 /** Old anchors (links in the guide, bookmarks) and the page they open now. */
-const ALIAS: Record<string, string> = { parteneri: 'sponsori', 'bingo-bife': 'bingo', roata: 'roata-premii', tombole: 'tombola', stare: 'cronometru', inghetare: 'rapid', 'ora-dubla': 'rapid', acum: 'rapid', cod: 'rapid', overlay: 'overlay-piese', azi: 'rapid', program: 'plan', pregatire: 'checklist' };
+const ALIAS: Record<string, string> = { 'auto-code': 'plan', parteneri: 'sponsori', 'bingo-bife': 'bingo', roata: 'roata-premii', tombole: 'tombola', stare: 'cronometru', inghetare: 'rapid', 'ora-dubla': 'rapid', acum: 'rapid', cod: 'rapid', overlay: 'overlay-piese', azi: 'rapid', program: 'plan', pregatire: 'checklist' };
 /** Only Iceman (the broadcaster login) starts and ends the marathon; the database enforces it too. */
 // During «Mod test» every moderator may (the database allows it too: it all goes back).
 const isStreamer = () => !!S.test || (!!S.me && !!S.status?.broadcaster_login && S.me.login.toLowerCase() === S.status.broadcaster_login.trim().toLowerCase());
@@ -1040,6 +1077,7 @@ function dashHtml(t: Record<string, any>, live: boolean, remaining: number, now:
         <label class="inline" style="flex:1 1 180px">Oferit de<input class="field" id="codeSponsor" list="sponsorNames" value="" maxlength="60"></label>
         <label class="inline">Valabil (min)<input class="field" type="number" inputmode="numeric" id="codeMin" value="${o.minutes}" min="1" max="60"></label>
         <button class="btn-primary" data-act="codeShow">Arată pe stream</button></div>
+      ${S.autoCode?.on ? `<p class="hint">Automat: pornit${S.autoCode.nextAt ? `, următorul ${esc(shortWhen(S.autoCode.nextAt))}` : ''} · <a href="#auto-code">setări</a></p>` : ''}
       ${curs.length ? `<ul class="list">${curs.map((c) => `<li><span class="grow"><strong>${esc(c.code)}</strong> <span class="muted">· ${c.kind === 'points' ? `puncte ${esc(c.sponsor ?? '')}` : 'rotire bonus'} · ${c.claims}${c.max ? `/${c.max}` : ''} intrări · până la ${esc(hmRo(c.expires_at!))}</span></span><button class="btn-ghost" data-act="codeEnd" data-id="${c.id}">Oprește</button></li>`).join('')}</ul>` : ''}
       <div class="row"><label class="inline">Format<select class="field" id="codeChars">${opt('mixed', 'Litere și cifre')}${opt('digits', 'Doar cifre')}${opt('letters', 'Doar litere')}</select></label>
         <label class="inline">Caractere<input class="field" type="number" inputmode="numeric" id="codeLen" value="${o.len}" min="4" max="10"></label>
@@ -1994,6 +2032,7 @@ function render() {
       const todo = list.filter((x) => !x.done), past = list.filter((x) => x.done);
       const res = (r: string) => (r === 'done' ? '<span class="pill ok">făcut</span>' : r === 'missed' ? '<span class="pill warn">ratat</span>' : `<span class="pill bad">${esc(r)}</span>`);
       return `
+    ${autoCodeHtml()}
     <section class="card wide" id="plan">
       <h2>Programate </h2>
       <div class="fgrid plan-form">
@@ -2424,6 +2463,18 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
         kind: val('codeKind') || 'spin', word: val('codeWord') || null } }, 'Cod nou pe stream.');
     if (r?.code) say(`Codul pe stream: ${r.code}`);
   },
+  autoCodeSave: () => {
+    const used = (S.autoCode?.words ?? []).filter((w) => w.used).map((w) => w.w);
+    const h = (id: string) => Math.round(parseFloat(val(id).replace(',', '.')) * 60) || null;
+    return call('mod_auto_code_set', { p: {
+      on: (document.getElementById('acOn') as HTMLInputElement | null)?.checked ?? false,
+      minMinutes: h('acMin'), maxMinutes: h('acMax'), validMinutes: num('acValid') || 10, screenSecs: num('acScreen') || 60,
+      maxClaims: num('acClaims') || null, sponsor: val('acSponsor'),
+      // Used words stay on the list (shown struck through); they are never picked again.
+      words: [...used, val('acWords')].join('\n'),
+    } }, 'Salvat.');
+  },
+  autoCodeNow: () => ask('Următorul cod automat pe stream acum?') && call('mod_auto_code_set', { p: { now: true } }, 'Următorul cod vine în cel mult un minut.'),
   codeEnd: (el) => call('mod_code_end', { p_id: el.dataset.id ? Number(el.dataset.id) : null }, 'Codul a fost oprit.'),
   copyReport: (el) => {
     const R = S.report; const x = R?.sponsors?.[Number(el.dataset.i)];

@@ -207,7 +207,7 @@ const errors: Record<string, string> = {
   no_spin: 'Premiul nu e al tău.',
   no_pick_needed: 'Premiul ăsta nu cere alegere.',
   pick_closed: 'Premiul a fost deja dat.',
-  bad_pick: 'Alege din listă.',
+  wheel_pick_unknown: 'Alege din listă.',
   not_enough_watch: 'Ai nevoie de 2 ore în chat în aceste 6 ore.',
   already_spun: 'Ai învârtit deja în aceste 6 ore.',
   bingo_closed: 'Alegerile pentru bingo s-au închis.',

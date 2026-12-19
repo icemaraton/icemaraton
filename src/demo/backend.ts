@@ -834,6 +834,12 @@ export class DemoBackend {
     const d = { chars: 'mixed' as const, len: 6, minutes: 10, screen: 60, max: null };
     try { return { ...d, ...JSON.parse(localStorage.getItem('icemaraton-demo-code-opts') ?? '{}') }; } catch { return d; }
   }
+  /** Cod secret automat (migration 20270101410000): settings only; the demo never shows the codes by itself. */
+  get autoCode(): { on: boolean; minMinutes: number; maxMinutes: number; validMinutes: number; screenSecs: number; maxClaims: number | null; sponsor: string | null; nextAt: string | null; words: string[] } {
+    try { const v = localStorage.getItem('icemaraton-demo-auto-code'); if (v) return JSON.parse(v); } catch { /* storage blocked */ }
+    return { on: false, minMinutes: 240, maxMinutes: 300, validMinutes: 10, screenSecs: 60, maxClaims: null, sponsor: null, nextAt: null, words: [] };
+  }
+  set autoCode(o) { try { localStorage.setItem('icemaraton-demo-auto-code', JSON.stringify(o)); } catch { /* storage blocked */ } }
   set codeOpts(o) { try { localStorage.setItem('icemaraton-demo-code-opts', JSON.stringify(o)); } catch { /* storage blocked */ } }
   codeShow(sponsor: string | null, minutes = 10, kind: 'spin' | 'points' = 'spin', word: string | null = null) {
     return this.mutate((s) => {
@@ -976,7 +982,7 @@ export class DemoBackend {
       if (!k || !won(s, x!).isWin) fail('no_pick_needed');
       if (x!.fulfilled) fail('pick_closed');
       const n = pickOptions(k!).find((o) => o.toLowerCase() === pick.trim().toLowerCase());
-      if (!n) fail('bad_pick');
+      if (!n) fail('wheel_pick_unknown');
       x!.pick = n;
     });
   }
@@ -1403,6 +1409,7 @@ export class DemoBackend {
       wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight, raffle_id: p.raffle ?? null })),
       codes: s.codes.map((c, i) => ({ id: i, kind: c.kind ?? 'spin', code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims, max: c.max ?? null, screen: c.screen })),
       codeOpts: { ...this.codeOpts },
+      autoCode: this.rpc('mod_auto_code', {}) as any,
       overlayKey: 'demo',
       report: this.sponsorReport(),
       mods: s.mods.map((login) => ({ login, display_name: login === 'icemanlucky' ? 'Icemanlucky' : null })),
@@ -1444,6 +1451,32 @@ export class DemoBackend {
         return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10, p?.kind === 'points' ? 'points' : 'spin', p?.word ?? null);
       }
       case 'mod_code_options': return { ...this.codeOpts };
+      case 'mod_auto_code': {
+        const o = this.autoCode, used = new Set(this.load().codes.map((c) => c.code.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()));
+        return { ...o, lastAt: null, lastError: null, by: null, words: o.words.map((w) => ({ w, used: used.has(w.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()) })) };
+      }
+      case 'mod_auto_code_set': {
+        const o = this.autoCode, p = (a.p ?? {}) as Record<string, any>;
+        const on = p.on ?? o.on, min = p.minMinutes ?? o.minMinutes, max = p.maxMinutes ?? o.maxMinutes;
+        if (!(min >= 30 && max <= 1440 && min <= max)) fail('bad_interval');
+        const valid = p.validMinutes ?? o.validMinutes, screen = p.screenSecs ?? o.screenSecs;
+        if (!(valid >= 1 && valid <= 60)) fail('bad_minutes');
+        if (!(screen >= 10 && screen <= 600)) fail('bad_screen');
+        let words = o.words;
+        if ('words' in p) {
+          words = [];
+          for (const x of String(p.words ?? '').split(/[\n,;]+/).map((w) => w.trim().toUpperCase()).filter(Boolean)) {
+            if (!/^[A-ZĂÂÎȘȚŞŢ0-9-]+$/.test(x) || x.replace(/-/g, '').length < 4 || x.replace(/-/g, '').length > 16) fail('bad_word');
+            if (!words.includes(x)) words.push(x);
+          }
+          if (words.length > 300) fail('too_many_words');
+        }
+        const gap = () => new Date(Date.now() + (min + Math.random() * (max - min)) * 60_000).toISOString();
+        const nextAt = !on ? null : p.now ? new Date().toISOString() : !o.on || !o.nextAt || min !== o.minMinutes || max !== o.maxMinutes ? gap() : o.nextAt;
+        this.autoCode = { on, minMinutes: min, maxMinutes: max, validMinutes: valid, screenSecs: screen,
+          maxClaims: 'maxClaims' in p ? (Number(p.maxClaims) || null) : o.maxClaims, sponsor: 'sponsor' in p ? (String(p.sponsor ?? '').trim() || null) : o.sponsor, nextAt, words };
+        return null;
+      }
       case 'mod_code_end': return this.codeEnd();
       case 'mod_end_timer': if (this.asMod) fail('only_broadcaster'); return this.endTimer();
       case 'mod_open_round': return this.openRound(a.p_challenges, Number(a.p_minutes) || 60);
