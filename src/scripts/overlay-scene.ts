@@ -106,9 +106,6 @@ function draw() {
 }
 
 // ---- Cronometrul: state, tag, the bottom line ------------------------------------
-const TZ = 'Europe/Bucharest';
-const hmBuc = (ms: number) => new Date(ms).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
-const dayBuc = (ms: number) => new Date(ms).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', timeZone: TZ }).replace('.', '');
 let lastSec = -1;
 // Demo only: &state=live|frozen|double|upcoming|ended shows that look with sample times (previews, OBS tests).
 const forced = params.has('demo') ? params.get('state') : null;
@@ -280,20 +277,10 @@ function drawTimer(v: ReturnType<typeof derive>, view: SiteData) {
   setText($('[data-ttext]'), state === 'frozen' ? (test ? 'ÎNGHEȚAT · TEST' : 'ÎNGHEȚAT') : state === 'double' ? (test ? '×2 · TEST' : '×2 ORA DUBLĂ') : state === 'live' ? (test ? 'TEST' : 'LIVE') : state === 'ended' ? 'TIMPUL A EXPIRAT' : v.statusText);
   timer.classList.toggle('rehearsal', test);
   drawClock(Number(v.dd) * 86400 + Number(v.hh) * 3600 + Number(v.mm) * 60 + Number(v.ss), state);
-  // Band lines for this state (read fresh at every rotation, so «ÎNCĂ 41 MIN» stays current).
-  const t = view;
+  // The band always shows the money goal (owner, 19 Dec 2026: «should stay in forever, not carousel
+  // with other texts»); the state itself is the tag above the digits.
   const GOODS = goalOf(view);
-  const when = (ms: number) => (dayBuc(ms) === dayBuc(Date.now()) ? `LA ${hmBuc(ms)}` : `PE ${dayBuc(ms).toUpperCase()} · ${hmBuc(ms)}`);
-  tickLines = () => {
-    if (state === 'frozen' && t.pausedUntil) return [`PÂNĂ ${when(t.pausedUntil)}`, 'SUBS ȘI DONAȚIILE ADAUGĂ TIMP', GOODS];
-    if (state === 'double' && t.doubleUntil) {
-      const m = Math.max(1, Math.ceil((t.doubleUntil - Date.now()) / 60_000));
-      return [`×2 · ÎNCĂ ${m} MIN`, ...(t.doubleSponsor ? [`DE LA ${t.doubleSponsor.toUpperCase()}`] : []), GOODS];
-    }
-    if (state === 'upcoming' && t.startsAt) return [`START ${when(t.startsAt).replace(/^(LA|PE) /, '')}`, GOODS];
-    if (state === 'ended') return ['MULȚUMIM TUTUROR!'];
-    return [GOODS];
-  };
+  tickLines = () => [GOODS];
   if (tickState !== state) { tickState = state; tickI = 0; showTick(tickLines()[0]); }
   else if (tickI === 0) showTick(tickLines()[0]);
   // The minute bar drains with the seconds; it refills without a slide.
