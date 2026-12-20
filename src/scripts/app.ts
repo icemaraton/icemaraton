@@ -210,8 +210,8 @@ const errors: Record<string, string> = {
   no_pick_needed: 'Premiul ăsta nu cere alegere.',
   pick_closed: 'Premiul a fost deja dat.',
   wheel_pick_unknown: 'Alege din listă.',
-  not_enough_watch: 'Ai nevoie de 2 ore în chat în aceste 12 ore.',
-  already_spun: 'Ai învârtit deja în aceste 12 ore.',
+  not_enough_watch: 'Ai nevoie de 2 ore în chat de la ultima rotire.',
+  already_spun: 'Următoarea rotire vine la 12 ore după ultima.',
   bingo_closed: 'Alegerile pentru bingo s-au închis.',
   bingo_not_open: 'Bingo nu s-a deschis încă.',
   bad_code: 'Cod greșit.',
@@ -393,7 +393,7 @@ function checkLegends(d: SiteData) {
 function applyMe(me: Me | null) {
   window.dispatchEvent(new CustomEvent('ice:me', { detail: me ? { name: me.name, login: null } : null }));
   if (!me) {
-    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], codeFlash: false, picks: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
+    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, wheelReadyAt: null, bonusSpins: 0, codePoints: [], codeFlash: false, picks: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
   }
   set({
@@ -401,7 +401,7 @@ function applyMe(me: Me | null) {
     viewer: me.isSub ? 'sub' : 'nonsub', viewerName: me.name, myVote: me.myVote, isPublic: me.isPublic, bingoWon: me.bingoWon,
     mine: me.mine, loyalty: me.loyalty,
     // Don't let a refresh jump the counter while the wheel is still turning.
-    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
+    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow, wheelReadyAt: me.wheelReadyAt }),
     watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints, picks: me.picks,
   });
   thankFor(me.lastEvent);
@@ -448,7 +448,7 @@ function demoSync(first = false) {
     viewer: me.state, viewerName: me.name, myVote: me.myVote, bingoWon: me.bingoWon,
     mine: me.state === 'out' ? null : me.mine, loyalty: me.state === 'out' ? null : me.loyalty,
     watchedNow: me.watchedNow, bonusSpins: me.bonusSpins, codePoints: me.codePoints, picks: me.state === 'out' ? [] : me.picks,
-    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow }),
+    ...(state.spinning ? {} : { spins: me.spins, spunNow: me.spunNow, wheelReadyAt: me.wheelReadyAt }),
   };
   raffleNotice(me.raffleWon);
   window.dispatchEvent(new CustomEvent('ice:me', { detail: me.state === 'out' ? null : { name: me.name, login: null } }));

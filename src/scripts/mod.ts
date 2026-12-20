@@ -1766,7 +1766,7 @@ function undeHtml(): string {
   return `<section class="card wide" id="unde">
     <h2>Unde se câștigă ${tip('Câștigătorii ajung în De dat.')}</h2>
     <div class="panels">
-      ${panel('Roata', 'roata-premii', 'Toți cei conectați: 2 ore privite la fiecare 12 ore.', wheel)}
+      ${panel('Roata', 'roata-premii', 'Toți cei conectați: 2 ore privite = o rotire, cel mult una la 12 ore.', wheel)}
       ${panel('Bingo', 'bingo', 'Linia completă.', bingo)}
       ${panel('Tombole', 'tombola', 'După regula fiecăreia.', raffles)}
       ${panel('Coduri secrete', 'rapid', 'Rotire bonus sau puncte sponsor.', `<p style="margin:0" class="muted">${S.codes.length ? `${S.codes.length} ${S.codes.length === 1 ? 'cod arătat' : 'coduri arătate'} până acum.` : 'Niciun cod arătat încă.'}</p>`)}

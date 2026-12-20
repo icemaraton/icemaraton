@@ -1,25 +1,17 @@
-// The wheel's periods, Romania time: 12 hours (00–12, 12–24) from 21 Dec 2026 00:00 (owner, 20 Dec 2026:
-// 6 was too frequent); before that 6 hours (00–06, 06–12, 12–18, 18–24; owner, 14 Dec 2026).
-// 2 hours in chat within one period = 1 spin, kept until used. The database decides
-// (private.wheel_period, wheel_status, spin); this is for labels and the demo only.
+// The wheel (owner, 20 Dec 2026): each viewer's own 12 hours. A watch-time spin is ready with at least
+// 2 hours in chat since the viewer's last watch-time spin, and no earlier than 12 hours after it (never
+// spun: 2 hours, no wait); one held at most. Bonus spins from codes come on top. The database decides
+// (private.wheel_cycle, wheel_saved, wheel_status, spin; migration 20270101510000); this is for labels and the demo.
 
 export const WHEEL_NEED = 120;
-/** 21 Dec 2026 00:00 Romania time: 12-hour periods from here on (private.wheel_period, migration 20270101500000). */
-const WHEEL_12H_FROM = Date.parse('2026-12-21T00:00:00+02:00');
+export const WHEEL_GAP_MS = 12 * 3600_000;
 
-const fmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
+const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' });
 
-/** The period `now` falls in: a key (for the demo), its end hour as «12:00», and the minutes left in it. */
-export function wheelPeriod(now: number): { key: string; ends: string; minutesLeft: number } {
-  const p = Object.fromEntries(fmt.formatToParts(now).map((x) => [x.type, x.value]));
-  const h = Number(p.hour) % 24, m = Number(p.minute);
-  const span = now >= WHEEL_12H_FROM ? 12 : 6;
-  const from = Math.floor(h / span) * span;
-  return {
-    key: `${p.year}-${p.month}-${p.day}T${from}`,
-    ends: `${String((from + span) % 24).padStart(2, '0')}:00`,
-    minutesLeft: (from + span - h) * 60 - m,
-  };
+/** «la 03:00» today, «mâine la 03:00» tomorrow (Romania time). */
+export function wheelWhen(at: number, now: number): string {
+  const d = (t: number) => Date.parse(`${day.format(t)}T00:00:00Z`);
+  const days = Math.round((d(at) - d(now)) / 86_400_000);
+  return `${days === 1 ? 'mâine ' : ''}la ${hm.format(at)}`;
 }

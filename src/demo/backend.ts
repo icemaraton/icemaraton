@@ -11,7 +11,7 @@ import { pickKind, pickOptions } from '../data/lol';
 import challengesJson from '../../data/challenges.json';
 import { defaultGoals, defaultPrizes, popSlots, prizeColors } from '../data/content';
 import { bingoLines } from '../lib/bingo';
-import { WHEEL_NEED, wheelPeriod } from '../lib/wheel';
+import { WHEEL_NEED, WHEEL_GAP_MS } from '../lib/wheel';
 import type { AdventDay, LineGroup, BoardTab, Goal, Prize, SiteData } from '../data/types';
 import { amount, tickerItem } from '../lib/events';
 import { ago, fmtInt } from '../lib/format';
@@ -121,8 +121,9 @@ export interface DemoState {
   spins: DemoSpin[];
   suggestions: DemoSuggestion[];
   /** Daily wheel: minutes watched on `day` (local date), and the day of the last spin. */
-  /** Wheel: minutes in chat in the wheel period `period`, spins earned and not used yet (`saved`), bonus spins. */
-  viewer: { state: Viewer; name: string; period: string; watched: number; saved: number; bonus: number };
+  /** Wheel: minutes in chat since the last watch-time spin, the end of its 12 hours (`nextAt`), bonus spins.
+   *  `period`/`saved` are from older demo states and no longer read. */
+  viewer: { state: Viewer; name: string; period?: string; watched: number; saved?: number; nextAt?: number | null; bonus: number };
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
   prizes: DemoPrize[];
   /** Secret codes shown on stream (newest first) and the viewer's claims. */
@@ -150,6 +151,11 @@ export interface DemoState {
 /** Same as the seeded `rates` table: seconds for every `per` units. */
 const RATES = { tier1: [360, 1], tier2: [720, 1], tier3: [1080, 1], gift: [360, 1], bits: [240, 400], donation: [360, 1] } as const;
 /** A raffle rule as private.raffle_rule_ok() checks it. */
+/** 1 when the watch-time spin is ready: 2 hours in chat since the last one and its 12 hours over. */
+function wheelReady(v: { watched: number; nextAt?: number | null }): number {
+  return v.watched >= WHEEL_NEED && (v.nextAt == null || Date.now() >= v.nextAt) ? 1 : 0;
+}
+
 function raffleRule(rule: unknown, hours: unknown): { rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends' | 'codes'; minHours: number | null } {
   if (rule !== 'all' && rule !== 'subs' && rule !== 'hours' && rule !== 'points' && rule !== 'discord' && rule !== 'legends' && rule !== 'codes') fail('bad_raffle');
   const h = rule === 'hours' ? Number(hours) : null;
@@ -271,7 +277,7 @@ function seedBase(now: number): DemoState {
       { id: 2, body: 'Joacă un meci doar cu portarul în atac', user: 'cristi_lol', at: now - 9 * MIN, status: 'pending' },
       { id: 1, body: 'Citește comentariile chatului cu voce de Moș Crăciun', user: 'dianaplays', at: now - 32 * MIN, status: 'pending' },
     ],
-    viewer: { state: 'out', name: 'viewer_name', period: wheelPeriod(Date.now()).key, watched: 95, saved: 0, bonus: 0 },
+    viewer: { state: 'out', name: 'viewer_name', watched: 95, nextAt: null, bonus: 0 },
     prizes: defaultPrizes.map((p, i) => ({ short: p[0], full: p[1], win: WIN_LABELS[i], sponsor: i === 1 ? 'Polar Byte' : i === 3 || i === 5 ? 'Glacio' : null, isWin: i !== LOSE, weight: 1 })),
     codes: [{ code: 'K7Q-2MV', sponsor: 'Polar Byte', shownAt: now - 3 * HOUR, expiresAt: now - 3 * HOUR + 10 * MIN, claims: 212, mine: false }],
     promo: { clicks: 184, copies: 57, doubleHours: 2, donatedInHours: 640 },
@@ -345,8 +351,8 @@ function enrich(s: DemoState, now: number): DemoState {
   round.items.forEach((x) => { x.votes *= 3; });
   round.items[1].votes += 1;
   s.myVotes = { [round.id]: round.items[1].challengeId };
-  // The visitor watched 2 hours in this wheel period: a spin waits.
-  s.viewer = { state: 'sub', name: 'stefan_ro', period: wheelPeriod(Date.now()).key, watched: 150, saved: 1, bonus: 1 };
+  // The visitor has 2 hours in chat and no recent spin: a spin waits.
+  s.viewer = { state: 'sub', name: 'stefan_ro', watched: 150, nextAt: null, bonus: 1 };
   // Their bingo line: row 4.
   s.bingo.pick = [16, 17, 18, 19, 20];
   s.bingo.others = s.bingo.others.concat(Array.from({ length: 1_460 }, (_, k) => ({
@@ -1033,26 +1039,19 @@ export class DemoBackend {
     });
   }
 
-  /** Half an hour in chat in this wheel period (the real site counts chat presence every 5 minutes). */
+  /** Half an hour in chat (the real site counts chat presence every 5 minutes). */
   watchHalfHour() {
-    this.mutate((s) => {
-      const key = wheelPeriod(Date.now()).key;
-      if (s.viewer.period !== key) { s.viewer.period = key; s.viewer.watched = 0; }
-      const before = s.viewer.watched;
-      // A spin waiting: chat time doesn't count until it is used (one at a time).
-      if ((s.viewer.saved ?? 0) > 0 && before < WHEEL_NEED) return;
-      s.viewer.watched = Math.min(360, before + 30);
-      if (before < WHEEL_NEED && s.viewer.watched >= WHEEL_NEED) s.viewer.saved = 1;
-    });
+    this.mutate((s) => { s.viewer.watched = Math.min(720, s.viewer.watched + 30); });
   }
 
-  /** Same rules as the database: live, logged in, a saved spin (2 hours in a wheel period) or a bonus spin. */
+  /** Same rules as the database: live, logged in, a watch-time spin (2 hours in chat since the last one,
+   *  12 hours after it) or a bonus spin. */
   spin(): { prize: number; spinsLeft: number } {
     return this.mutate((s) => {
       if (s.viewer.state === 'out') fail('not_logged_in');
       if (s.timer.status !== 'live') fail('wheel_closed');
-      const watched = s.viewer.period === wheelPeriod(Date.now()).key ? s.viewer.watched : 0;
-      const saved = s.viewer.saved ?? 0;
+      const watched = s.viewer.watched;
+      const saved = wheelReady(s.viewer);
       if (saved <= 0 && s.viewer.bonus <= 0) fail(watched < WHEEL_NEED ? 'not_enough_watch' : 'already_spun');
       // Weighted, like the database; a ticket slice of a closed raffle doesn't come up.
       const open = (p: DemoPrize) => p.raffle == null || (s.raffles ?? []).some((r) => r.id === p.raffle && !r.entriesClosed && !r.ended);
@@ -1060,12 +1059,12 @@ export class DemoBackend {
       const total = w.reduce((a, x) => a + x, 0) || 1;
       let pick = Math.random() * total, prize = 0;
       for (let i = 0; i < s.prizes.length; i++) { if (pick < w[i]) { prize = i; break; } pick -= w[i]; }
-      if (saved > 0) s.viewer.saved = saved - 1; else s.viewer.bonus -= 1;
+      if (saved > 0) { s.viewer.watched = 0; s.viewer.nextAt = Date.now() + WHEEL_GAP_MS; } else s.viewer.bonus -= 1;
       const won = s.prizes[prize];
       s.spins.push({ id: ++s.seq, user: s.viewer.name, prize, at: Date.now(), fulfilled: false, ...spinPrize(won), ...(won.raffle != null ? { isWin: false } : {}) });
       const tr = won.raffle != null ? (s.raffles ?? []).find((r) => r.id === won.raffle) : undefined;
       if (tr) (tr.tickets ??= []).push(s.viewer.name);
-      return { prize, spinsLeft: (s.viewer.saved ?? 0) + s.viewer.bonus };
+      return { prize, spinsLeft: wheelReady(s.viewer) + s.viewer.bonus };
     });
   }
 
@@ -1153,11 +1152,13 @@ export class DemoBackend {
       picks: s.viewer.state === 'out' ? [] : s.spins.filter((x) => x.user === s.viewer.name && !x.fulfilled && won(s, x).isWin && pickKind(won(s, x).win))
         .map((x) => ({ id: x.id, kind: pickKind(won(s, x).win)!, label: won(s, x).win, pick: x.pick ?? null })),
       ...(() => {
-        const watched = s.viewer.period === wheelPeriod(Date.now()).key ? s.viewer.watched : 0;
+        const watched = s.viewer.watched;
         const out = s.viewer.state === 'out';
-        const saved = out ? 0 : s.viewer.saved ?? 0;
+        const saved = out ? 0 : wheelReady(s.viewer);
         const bonus = out ? 0 : s.viewer.bonus;
-        return { spins: s.timer.status === 'live' ? saved + bonus : 0, watchedNow: watched, spunNow: watched >= WHEEL_NEED && saved === 0, bonusSpins: bonus };
+        const at = s.viewer.nextAt ?? null;
+        return { spins: s.timer.status === 'live' ? saved + bonus : 0, watchedNow: watched, spunNow: watched >= WHEEL_NEED && saved === 0,
+          wheelReadyAt: at !== null && at > Date.now() ? at : null, bonusSpins: bonus };
       })(),
       bingoSaved: s.viewer.state === 'out' ? null : s.bingo.pick,
       bingoWon: s.viewer.state !== 'out' && s.bingo.draws.includes(s.viewer.name),

@@ -23,6 +23,8 @@ export interface Me {
   spins: number;
   watchedNow: number;
   spunNow: boolean;
+  /** End of the viewer's 12 hours after their last spin (null: no wait). */
+  wheelReadyAt: number | null;
   myVote: string | null;
   /** This viewer's saved bingo pick (5 event ids), or null. */
   bingoSaved: number[] | null;
@@ -368,6 +370,7 @@ export class Live {
       spins: m.spins ?? 0,
       watchedNow: m.minutesNow ?? 0,
       spunNow: !!m.spunNow,
+      wheelReadyAt: m.readyAt ? Date.parse(m.readyAt) : null,
       myVote: m.myVote != null ? String(m.myVote) : null,
       bingoSaved: Array.isArray(m.bingo) ? m.bingo.map(Number) : null,
       bingoWon: !!m.bingoWon,

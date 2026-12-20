@@ -159,7 +159,7 @@ Format: **entry** · steps · files · calls · ✓ success · ✗ expected erro
 
 **S2 · Suggest a challenge** · textarea (max 140) → «Trimite» → `suggest(body)`. ✓ «sent» state with «Propune alta». ✗ `too_many` (3 per 10 min), `not_subscribed`, body under 3 chars (check constraint, generic message).
 
-**S3 · Wheel** · any logged-in viewer; 120 min in chat within one 12-hour period (00/12 Romania time; 00/06/12/18 before 21 Dec 2026, `watch_periods`, credited 5 min per 5-min cron while live and online) earns a spin that is kept until used, timer live; or a bonus spin. «Învârte roata» → `spin()` (advisory lock per viewer, server picks a weighted prize) → the wheel animates 4.7 s to the server's slice (0.3 s with reduced motion) → result card → `my_state` + `poll()` (win appears in «Ultimele premii»). ✗ `wheel_closed`, `not_enough_watch`, `already_spun`, `no_prizes`.
+**S3 · Wheel** · any logged-in viewer; 120 min in chat since their last watch-time spin and at least 12 h after it (`private.wheel_cycle`; fed from `watch_periods`, credited 5 min per 5-min cron while live and online) earns a spin that is kept until used, timer live; or a bonus spin. «Învârte roata» → `spin()` (advisory lock per viewer, server picks a weighted prize) → the wheel animates 4.7 s to the server's slice (0.3 s with reduced motion) → result card → `my_state` + `poll()` (win appears in «Ultimele premii»). ✗ `wheel_closed`, `not_enough_watch`, `already_spun`, `no_prizes`.
 
 ### 7.4 Moderator (`/mod`)
 

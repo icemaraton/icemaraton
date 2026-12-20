@@ -6,7 +6,7 @@ import { ADVENT_DAYS, adventDates, adventTree, badgeDefs, boardTabs as boardTabD
 import { site } from '../data/site';
 import type { BoardTab, Loyalty, Mine, SiteData } from '../data/types';
 import { bingoLineDefs, bingoSide } from './bingo';
-import { WHEEL_NEED, wheelPeriod } from './wheel';
+import { WHEEL_NEED, wheelWhen } from './wheel';
 import { ago, cleanTitle, count, dateRo, dayRo, duration, fmtInt, pad, safeUrl, timeRo } from './format';
 
 /** Badges from chat presence (private.loyalty in the database). */
@@ -28,10 +28,12 @@ export interface State {
   now: number;
   viewer: Viewer;
   viewerName: string;
-  /** Wheel: spins available now, minutes in chat in this wheel period, this period's spin already used. */
+  /** Wheel: spins available now, minutes in chat since the last spin, 2 hours there but the 12 hours still running,
+   *  and when the 12 hours end (null: no wait). */
   spins: number;
   watchedNow: number;
   spunNow: boolean;
+  wheelReadyAt: number | null;
   /** Bonus spins from secret codes (already counted in `spins`), and the code being typed. */
   bonusSpins: number;
   /** Points per sponsor from «puncte» secret codes. */
@@ -99,6 +101,7 @@ export function initialState(): State {
     spins: 0,
     watchedNow: 0,
     spunNow: false,
+    wheelReadyAt: null,
     bonusSpins: 0,
     codePoints: [],
     codeFlash: false,
@@ -274,17 +277,16 @@ export function derive(s: State, d: SiteData) {
   const res = s.result;
   const hasResult = res !== null && !spinning && !isOut;
   const isLose = res === d.losePrize;
-  // Wheel: everyone logged in, 2 hours in chat within a 12-hour period (Romania time; 6 h before 21 Dec 2026) = 1 spin, kept until used;
-  // at most one waits: chat time counts toward the next one only after it is used.
+  // Wheel: everyone logged in, 2 hours in chat since the last spin and 12 hours after it = 1 spin, kept until used.
   const NEED = WHEEL_NEED;
-  const period = wheelPeriod(s.now);
   const watched = Math.min(NEED, Math.max(0, s.watchedNow));
+  const readyAt = s.wheelReadyAt !== null && s.wheelReadyAt > s.now ? s.wheelReadyAt : null;
   const spins = s.spins;
   const wheelLive = live;
   const flakesNote = !wheelLive ? 'Roata se deschide odată cu maratonul.'
-    : spins > 0 ? 'Rotirea ta te așteaptă. Următoarea se strânge după ce învârți.'
-    : s.spunNow ? `Următoarea rotire: 2 ore în chat de la ${period.ends}.`
-    : NEED - watched > period.minutesLeft ? `Nu mai ajunge timpul. De la ${period.ends} începi din nou.`
+    : spins > 0 ? 'Rotirea ta te așteaptă. Următoarea vine la 12 ore după ce învârți.'
+    : readyAt !== null && watched >= NEED ? `Următoarea rotire ${wheelWhen(readyAt, s.now)}.`
+    : readyAt !== null ? `Următoarea rotire ${wheelWhen(readyAt, s.now)}, cu ${watched === 0 ? '2 ore' : `încă ${count(NEED - watched, 'minut', 'minute')}`} în chat.`
     : `Încă ${count(NEED - watched, 'minut', 'minute')} în chat pentru o rotire.`;
   const segDeg = 360 / Math.max(1, d.prizes.length);
   const prizes = d.prizes.map((p, i) => ({ short: p[0], color: p[2], rot: 'rotate(' + (i * segDeg + segDeg / 2 - 90) + 'deg)' }));
@@ -505,7 +507,7 @@ export function derive(s: State, d: SiteData) {
     const list = d.prizes.map((p, i) => ({ p, i })).filter(({ p, i }) => cat(p, i) === k);
     return { name, color: catColors[k], count: list.length,
       // A ticket slice shows what its raffle gives in brackets (owner, 16 Dec 2026); other sponsor prizes the sponsor.
-      items: k === 3 ? 'mâine ai o rotire nouă' : list.map(({ p }) => p[4] ? `${p[1]} (${p[4]})` : p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
+      items: k === 3 ? 'peste 12 ore ai o rotire nouă' : list.map(({ p }) => p[4] ? `${p[1]} (${p[4]})` : p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
   }).filter((g) => g.count > 0);
 
   // ---- Advent calendar: the 22 days ----
@@ -546,9 +548,9 @@ export function derive(s: State, d: SiteData) {
   const wheelTile: NextTile = {
     key: 'wheel', href: '#roata', title: 'Roata lui Lucky',
     text: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? 'Ai 1 rotire'
-      : s.spunNow ? `Ai învârtit · următoarea de la ${period.ends}`
-      : NEED - watched > period.minutesLeft ? `2 ore în chat de la ${period.ends} = o rotire`
-      : `Mai ai ${count(NEED - watched, 'minut', 'minute')} de privit până la ${period.ends}`,
+      : readyAt !== null && watched >= NEED ? `Următoarea ${wheelWhen(readyAt, s.now)}`
+      : readyAt !== null ? `Mai ai ${count(NEED - watched, 'minut', 'minute')} în chat · rotire ${wheelWhen(readyAt, s.now)}`
+      : `Mai ai ${count(NEED - watched, 'minut', 'minute')} în chat pentru o rotire`,
   };
   const nextTiles: NextTile[] = !live || loading ? [] : isOut
     ? [
@@ -615,11 +617,11 @@ export function derive(s: State, d: SiteData) {
     prizes, wheelTransform: `rotate(${s.wheelDeg}deg)`, spinning,
     flakesNote,
     spinsText: spins > 1 ? `Ai ${spins} rotiri` : spins === 1 ? (s.bonusSpins > 0 ? 'Ai 1 rotire bonus' : 'Ai 1 rotire')
-      : s.spunNow ? 'Ai învârtit' : '',
+      : readyAt !== null ? 'Ai învârtit' : '',
     // Owner, 16 Dec 2026: no minutes counter or snowflakes; the note under it says what's left.
-    hasSpinsText: !isOut && (spins > 0 || s.spunNow),
+    hasSpinsText: !isOut && (spins > 0 || readyAt !== null),
     spinLabel: isOut ? 'Conectează-te ca să învârți' : spinning ? 'Se învârte…' : spins > 0 ? 'Învârte roata'
-      : s.spunNow ? `Revino la ${period.ends}` : 'Mai stai puțin!',
+      : readyAt !== null ? `Revino ${wheelWhen(readyAt, s.now)}` : 'Mai stai puțin!',
     bonusText: s.bonusSpins > 0 ? `Ai ${s.bonusSpins === 1 ? '1 rotire bonus' : s.bonusSpins + ' rotiri bonus'} din coduri secrete.` : '',
     hasBonus: s.bonusSpins > 0,
     pointsText: pointsLine(s.codePoints),
@@ -630,7 +632,7 @@ export function derive(s: State, d: SiteData) {
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
     resultTitle: hasResult && res !== null ? (isLose ? 'Data viitoare!' : 'Ai câștigat: ' + (d.prizes[res]?.[1] ?? '')) : '',
-    resultNote: isLose ? 'O rotire nouă la fiecare 12 ore.' : 'Primești premiul pe stream.',
+    resultNote: isLose ? 'Următoarea rotire, peste 12 ore.' : 'Primești premiul pe stream.',
     recentWins: d.recentWins,
 
     // The open mobile menu sits under the toast, so the toast waits.
