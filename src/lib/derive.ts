@@ -36,6 +36,9 @@ export interface State {
   bonusSpins: number;
   /** Points per sponsor from «puncte» secret codes. */
   codePoints: { sponsor: string | null; points: number }[];
+  /** The entries line under the code box shows only for 45 s after a «puncte» code is claimed (owner, 20 Dec 2026:
+   *  it confirms the claim; the raffle cards show the count). */
+  codeFlash: boolean;
   /** Wheel wins that need a League of Legends pick (owner, 20 Dec 2026), until a moderator presses «Dat». */
   picks: WheelPick[];
   codeInput: string;
@@ -98,6 +101,7 @@ export function initialState(): State {
     spunNow: false,
     bonusSpins: 0,
     codePoints: [],
+    codeFlash: false,
     picks: [],
     codeInput: '',
     menu: false,
@@ -618,7 +622,7 @@ export function derive(s: State, d: SiteData) {
     bonusText: s.bonusSpins > 0 ? `Ai ${s.bonusSpins === 1 ? '1 rotire bonus' : s.bonusSpins + ' rotiri bonus'} din coduri secrete.` : '',
     hasBonus: s.bonusSpins > 0,
     pointsText: pointsLine(s.codePoints),
-    hasPoints: !!pointsLine(s.codePoints),
+    hasPoints: s.codeFlash && !!pointsLine(s.codePoints),
     picks: isOut ? [] : s.picks,
     hasPicks: !isOut && s.picks.length > 0,
     codeLen: s.codeInput.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').length,

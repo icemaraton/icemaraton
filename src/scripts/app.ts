@@ -81,6 +81,8 @@ const REBUILD = new Set<RegionName>(['heroRecent', 'ticker', 'todayFeed']);
 
 // ---- Sponsors from /mod (public_state 'sponsors'); null = keep the list built from site.ts ----
 let sponsorDrawn = '';
+/** Hides the «Ai N intrări…» line 45 s after a claim. */
+let codeFlashTimer: number | undefined;
 function drawSponsors() {
   if (!Array.isArray(data.sponsors)) return;
   const now = Date.now();
@@ -390,7 +392,7 @@ function checkLegends(d: SiteData) {
 function applyMe(me: Me | null) {
   window.dispatchEvent(new CustomEvent('ice:me', { detail: me ? { name: me.name, login: null } : null }));
   if (!me) {
-    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], picks: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
+    set({ viewer: 'out', viewerName: '', isPublic: true, mine: null, loyalty: null, spins: 0, watchedNow: 0, spunNow: false, bonusSpins: 0, codePoints: [], codeFlash: false, picks: [], myVote: null, result: null, suggestDone: false, bingoSaved: null, bingoWon: false });
     return;
   }
   set({
@@ -689,7 +691,13 @@ const actions: Record<string, (arg: string, el: HTMLElement) => void> = {
       set({ codeInput: '' });
       const field = document.getElementById('secret-code') as HTMLInputElement | null;
       if (field) field.value = '';
-      if (r.kind === 'points') info('Cod secret', `+1 intrare la tombola${r.sponsor ? ` ${r.sponsor}` : ''}.`);
+      if (r.kind === 'points') {
+        info('Cod secret', `+1 intrare la tombola${r.sponsor ? ` ${r.sponsor}` : ''}.`);
+        // The «Ai N intrări…» line under the box confirms it for 45 s, then goes (the raffle cards keep the count).
+        set({ codeFlash: true });
+        clearTimeout(codeFlashTimer);
+        codeFlashTimer = window.setTimeout(() => set({ codeFlash: false }), 45_000);
+      }
       else info('Cod secret', `Ai primit o rotire bonus${r.sponsor ? ` de la ${r.sponsor}` : ''}! Învârte roata.`);
     };
     if (demo) {
