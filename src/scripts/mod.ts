@@ -471,6 +471,8 @@ function autoDraft() {
 /** The draft is remade when one of its challenges was used or isn't of the picked level any more. */
 const draftStale = () => !S.draft.length || S.draft.some((id) => S.pool.find((p) => p.id === id)?.level !== draftLevel());
 
+/** Versions of the public parts from the last load: the 10 s check below asks only for what changed. */
+let psV: Record<string, number> = {};
 async function load() {
   if (demoApi) {
     Object.assign(S, demoApi.modState());
@@ -532,6 +534,7 @@ async function load() {
   S.auto = auto.data ?? null;
   S.sponsors = (sponsors.data as any[]) ?? [];
   const ps = psRes.data?.parts ?? {};
+  psV = psRes.data?.v ?? {};
   S.now = ps.now ?? null; S.test = ps.test?.on ? ps.test : null;
   S.sceneBg = ps.scene?.bg ?? null;
   S.tasks = ps.tasks ? { menu: (ps.tasks.menu ?? []).map((m: any) => ({ price: Number(m.price), title: String(m.title) })), queue: (ps.tasks.queue ?? []).map((q: any) => ({ id: Number(q.id), price: Number(q.price), title: String(q.title), name: String(q.name), at: Date.parse(q.at), note: q.note == null ? null : String(q.note) })), pending: Number(ps.tasks.pending) || 0 } : null;
@@ -3050,6 +3053,13 @@ if (demo) {
     if (document.visibilityState !== 'visible' || !S.me?.is_moderator) return;
     const { data } = await (db as any).rpc('mod_raffles');
     if (data && sameJson(data) !== sameJson(S.raffles)) refresh();
+  }, 10_000);
+  // «Donează și alegi» requests and their «Ce a ales» notes (saved by another moderator or the streamer)
+  // aren't in Realtime: check the cached part every 10 s and reload when it changed (owner, 20 Dec 2026).
+  setInterval(async () => {
+    if (document.visibilityState !== 'visible' || !S.me?.is_moderator) return;
+    const { data } = await (db as any).rpc('public_state', { p_have: psV });
+    if (data?.parts && 'tasks' in data.parts) refresh();
   }, 10_000);
   // The health card refreshes on its own every minute (only that card: forms being typed stay as they are).
   setInterval(async () => {
