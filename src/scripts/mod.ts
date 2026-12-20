@@ -1697,10 +1697,13 @@ function tombolaHtml(): string {
   const rows = active.map((r) => {
     const drawn = r.draws.length > 0;
     const last = r.draws[r.draws.length - 1];
-    const phase = drawn ? 'Câștigător pe ecran' : r.entries_closed_at ? 'Înscrieri închise' : 'Înscrieri deschise';
+    // The code raffle never ends (owner, 20 Dec 2026): each draw starts a new list with the same settings,
+    // so it has no «Încheie tombola» (ending it would refuse every points code) and goes back to «Pe stream la extragere».
+    const again = r.rule === 'codes' && !r.on_stream;
+    const phase = drawn && !again ? 'Câștigător pe ecran' : r.entries_closed_at && r.rule !== 'codes' ? 'Înscrieri închise' : 'Înscrieri deschise';
     return `<li class="rf-item${r.on_stream ? ' on-stream' : ''} ${tone(r)}" style="display:block">
       <div class="rf-streamline">${r.pinned === 'main' ? '<span class="pill gold">Principală</span> ' : r.pinned === 'fixed' ? '<span class="pill rf-tag">Fixă</span> ' : ''}${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
-        : (r.rule === 'discord' || r.rule === 'points' || r.rule === 'legends' || r.rule === 'codes') && !drawn ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
+        : (r.rule === 'discord' || r.rule === 'points' || r.rule === 'legends' || r.rule === 'codes') && (!drawn || again) ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
         : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
       <div class="fgrid">
         <label class="inline" style="flex:1 1 260px">Premiul<input class="field" id="rf${r.id}Prize" maxlength="120" value="${esc(r.prize)}"></label>
@@ -1731,7 +1734,7 @@ function tombolaHtml(): string {
         ${last ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
         ${r.on_stream ? `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="0">Scoate de pe stream</button>` : ''}
         <button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă log</button>
-        <button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>
+        ${r.rule === 'codes' ? '' : `<button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>`}
         ${!drawn && !r.pinned ? `<button class="btn-ghost btn-danger" data-act="raffleDel" data-id="${r.id}">Șterge</button>` : ''}
       </div></li>`;
   }).join('');
