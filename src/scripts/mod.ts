@@ -1999,6 +1999,15 @@ app.addEventListener('change', (e) => { const t = e.target as HTMLElement; if (t
 app.addEventListener('input', (e) => { const t = e.target as HTMLElement; if (t.dataset?.raffleRule) raffleRuleChanged(t); });
 app.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.id === 'sp_file' && t.files?.[0]) void spUpload(t.files[0]).finally(() => { t.value = ''; }); });
 app.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.id === 'scene_file' && t.files?.[0]) void sceneUpload(t.files[0]).catch(() => {}).finally(() => { t.value = ''; }); });
+/** Nothing would be lost by reloading now: no field in use, nothing unsaved, no dialog open
+ *  (the «Versiune nouă» check reloads /mod by itself then; owner, 20 Dec 2026). */
+export function safeToReload(): boolean {
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !(a as HTMLInputElement).readOnly) return false;
+  if (document.querySelector('dialog[open]')) return false;
+  markUnsaved();
+  return !app.querySelector('.card.dirty') && !Object.values(draftCards()).some(Boolean);
+}
 window.addEventListener('beforeunload', (e) => {
   if (!app.querySelector('.card.dirty') && !Object.values(draftCards()).some(Boolean)) return;
   e.preventDefault();

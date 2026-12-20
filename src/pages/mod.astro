@@ -724,10 +724,10 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       </form>
     </dialog>
     <script>
-      import '../scripts/mod';
+      import { safeToReload } from '../scripts/mod';
       import '../scripts/newTab';
       import { watchVersion } from '../scripts/version-check';
-      watchVersion();
+      watchVersion(120_000, safeToReload);
     </script>
   </body>
 </html>
