@@ -29,7 +29,7 @@ const emoteStyle = 'flex: none; width: 44px; height: 54px; object-fit: contain';
         </div>
         <div class="w-info">
           <h3 class="only-desk" style={h3big}>Roata lui Lucky</h3>
-          <p style="margin: 6px 0 0; color: #C9D2DF">2 ore în chat la fiecare 6 ore = o rotire.</p>
+          <p style="margin: 6px 0 0; color: #C9D2DF">2 ore în chat la fiecare 12 ore = o rotire.</p>
           <p {...iff('hasSpinsText')} data-text="spinsText" style={`margin: 12px 0 0; font-family: ${cond}; font-weight: 900; font-style: italic; font-size: 22px; text-transform: uppercase`}>{v.spinsText}</p>
           <p {...iff('isIn')} data-text="flakesNote" style="margin: 4px 0 0; font-size: 14px; color: #8C97A8">{v.flakesNote}</p>
           <button type="button" class={v.spinClass} data-attr="class:spinClass" data-action="spin" data-text="spinLabel" style={`margin-top: 14px; min-height: 50px; padding: 0 22px; font-size: 20px; ${btn}`}>{v.spinLabel}</button>

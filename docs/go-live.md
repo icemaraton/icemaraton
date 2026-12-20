@@ -107,7 +107,7 @@ Iceman, signed in on `/mod` → **Pornește acum** with the starting hours (only
 | Subs, resubs, gifts, bits | Twitch → `twitch-eventsub` → time added, ticker, goals, leaderboard (instant) |
 | Donations | TipeeeStream (euros), polled every 10 s by `tipeee-donations` → time added (5 € = +1 min), ticker, «Strâns» total. Counted only while the timer is live |
 | Live / offline | Twitch `stream.online/offline` |
-| Watch time & wheel | Every 5 min while live and online, everyone in chat gets 5 min (total and per Romanian day). Any logged-in viewer with 2 h in chat within a 6-hour period (00/06/12/18) gets 1 spin, kept until used |
+| Watch time & wheel | Every 5 min while live and online, everyone in chat gets 5 min (total and per Romanian day). Any logged-in viewer with 2 h in chat within a 12-hour period (00/12; 6-hour before 21 Dec 2026) gets 1 spin, kept until used |
 | Milestone Maraton | Unlocked by the donation total (€); edit the list on `/mod` → Milestone Maraton |
 | Bingo | Viewers pick 5 events until the close (default 25 Dec 12:00); `/mod` → Bingo: set the close and prize, edit events, tick what happened, draw the winner from everyone with all 5 |
 | Sponsors | `/mod`: «Oferită de» on Ora dublă, sponsor per milestone, wheel prizes (Premiile roții), bingo prize sponsor. Shown on site and overlay («de la …») |

@@ -28,7 +28,7 @@ export interface State {
   now: number;
   viewer: Viewer;
   viewerName: string;
-  /** Wheel: spins available now, minutes in chat in this 6-hour period, this period's spin already used. */
+  /** Wheel: spins available now, minutes in chat in this wheel period, this period's spin already used. */
   spins: number;
   watchedNow: number;
   spunNow: boolean;
@@ -274,7 +274,7 @@ export function derive(s: State, d: SiteData) {
   const res = s.result;
   const hasResult = res !== null && !spinning && !isOut;
   const isLose = res === d.losePrize;
-  // Wheel: everyone logged in, 2 hours in chat within a 6-hour period (Romania time) = 1 spin, kept until used;
+  // Wheel: everyone logged in, 2 hours in chat within a 12-hour period (Romania time; 6 h before 21 Dec 2026) = 1 spin, kept until used;
   // at most one waits: chat time counts toward the next one only after it is used.
   const NEED = WHEEL_NEED;
   const period = wheelPeriod(s.now);
@@ -630,7 +630,7 @@ export function derive(s: State, d: SiteData) {
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
     resultTitle: hasResult && res !== null ? (isLose ? 'Data viitoare!' : 'Ai câștigat: ' + (d.prizes[res]?.[1] ?? '')) : '',
-    resultNote: isLose ? 'O rotire nouă la fiecare 6 ore.' : 'Primești premiul pe stream.',
+    resultNote: isLose ? 'O rotire nouă la fiecare 12 ore.' : 'Primești premiul pe stream.',
     recentWins: d.recentWins,
 
     // The open mobile menu sits under the toast, so the toast waits.

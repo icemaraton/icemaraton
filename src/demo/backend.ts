@@ -121,7 +121,7 @@ export interface DemoState {
   spins: DemoSpin[];
   suggestions: DemoSuggestion[];
   /** Daily wheel: minutes watched on `day` (local date), and the day of the last spin. */
-  /** Wheel: minutes in chat in the 6-hour period `period`, spins earned and not used yet (`saved`), bonus spins. */
+  /** Wheel: minutes in chat in the wheel period `period`, spins earned and not used yet (`saved`), bonus spins. */
   viewer: { state: Viewer; name: string; period: string; watched: number; saved: number; bonus: number };
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
   prizes: DemoPrize[];
@@ -345,7 +345,7 @@ function enrich(s: DemoState, now: number): DemoState {
   round.items.forEach((x) => { x.votes *= 3; });
   round.items[1].votes += 1;
   s.myVotes = { [round.id]: round.items[1].challengeId };
-  // The visitor watched 2 hours in this 6-hour period: a spin waits.
+  // The visitor watched 2 hours in this wheel period: a spin waits.
   s.viewer = { state: 'sub', name: 'stefan_ro', period: wheelPeriod(Date.now()).key, watched: 150, saved: 1, bonus: 1 };
   // Their bingo line: row 4.
   s.bingo.pick = [16, 17, 18, 19, 20];
@@ -1033,7 +1033,7 @@ export class DemoBackend {
     });
   }
 
-  /** Half an hour in chat in this 6-hour period (the real site counts chat presence every 5 minutes). */
+  /** Half an hour in chat in this wheel period (the real site counts chat presence every 5 minutes). */
   watchHalfHour() {
     this.mutate((s) => {
       const key = wheelPeriod(Date.now()).key;
@@ -1046,7 +1046,7 @@ export class DemoBackend {
     });
   }
 
-  /** Same rules as the database: live, logged in, a saved spin (2 hours in a 6-hour period) or a bonus spin. */
+  /** Same rules as the database: live, logged in, a saved spin (2 hours in a wheel period) or a bonus spin. */
   spin(): { prize: number; spinsLeft: number } {
     return this.mutate((s) => {
       if (s.viewer.state === 'out') fail('not_logged_in');

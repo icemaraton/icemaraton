@@ -107,7 +107,7 @@ const steps: Step[] = [
   },
   {
     title: 'Roata lui Lucky', view: 'site', scroll: 'roata',
-    body: `<p><strong>Toți</strong> cei conectați cu Twitch: 2 ore privite la fiecare 6 ore = o rotire. Premiul îl alege serverul.</p>`,
+    body: `<p><strong>Toți</strong> cei conectați cu Twitch: 2 ore privite la fiecare 12 ore = o rotire. Premiul îl alege serverul.</p>`,
     actions: [
       { label: 'Intră ca abonat', primary: true, run: () => api.setViewer('sub') },
       { label: '+30 min privit', run: () => api.watchHalfHour() },
@@ -266,7 +266,7 @@ document.getElementById('final')!.innerHTML = `
 <section class="card"><h2>Stabilit</h2><ul>
 <li>Start: 20 decembrie, 12:00 · final programat: 10 ianuarie, 12:00</li>
 <li>1 € = +6 min · Tier 1 +6 · Tier 2 +12 · Tier 3 +18 · cadou +6 · 400 biți +4</li>
-<li>Roata: toți cei conectați, 2 ore la fiecare 6 ore = o rotire</li></ul></section>
+<li>Roata: toți cei conectați, 2 ore la fiecare 12 ore = o rotire</li></ul></section>
 <section class="card"><h2>De hotărât</h2><ul>
 <li>Milestone-urile și sumele lor (se editează pe /mod)</li><li>Premiile roții și programul Orei duble</li>
 <li>Premiul de la bingo (un produs de la sponsor) și cartonașul</li>
