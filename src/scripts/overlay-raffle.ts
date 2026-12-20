@@ -2,6 +2,8 @@
 // is on stream (the streamer hides the source from his Stream Deck when he wants), gone when it ends.
 //   open   → «Viscol de nume»: everyone who entered falls through the box like snow; a new entrant first
 //            drops in big in the middle with an ice burst, then joins the snow. Live count on top.
+//   ready  → put on stream before the draw («Arată pe stream», migration 20270101520000; the list may still be
+//            open): like closed, «URMEAZĂ EXTRAGEREA», so viewers are there for the draw.
 //   closed → the snow fades, the reel stands still, the middle row breathes (waiting for the draw).
 //   drawn  → 3·2·1, then the reel spins 18 s and stops on the winner the server already picked; the winner
 //            stays on screen (also after an OBS reload) until the raffle leaves the stream.
@@ -236,14 +238,14 @@ export function rafflePanel(el: HTMLElement, calm: boolean, sound: OverlaySound)
         fresh.forEach((e) => known.add(e.name));
         if (!firstOfRaffle && shownPhase === 'open') { dropQ.push(...fresh.map((e) => e.name)); void dropLoop(); }
       }
-    } else if (next.phase === 'closed') {
-      if (shownPhase !== 'closed' || firstOfRaffle) {
+    } else if (next.phase === 'closed' || next.phase === 'ready') {
+      if (shownPhase !== next.phase || firstOfRaffle) {
         run++;
         stillReel(pool);
         el.classList.add('still');
-        el.classList.remove('won');
+        el.classList.remove('won', 'landed');
       }
-      setHtml(foot, '<span class="rf-wait">ÎNSCRIERI ÎNCHISE · URMEAZĂ EXTRAGEREA</span>');
+      setHtml(foot, next.phase === 'ready' ? '<span class="rf-wait">URMEAZĂ EXTRAGEREA</span>' : '<span class="rf-wait">ÎNSCRIERI ÎNCHISE · URMEAZĂ EXTRAGEREA</span>');
     } else if (next.phase === 'drawn' && next.draw) {
       const d = next.draw;
       const fresh = d.shownAt > seenDraw;

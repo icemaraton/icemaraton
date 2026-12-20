@@ -305,7 +305,7 @@ interface DiscordPost { id: string; name: string; login: string | null; body: st
 interface Raffle { id: number; pinned?: 'main' | 'fixed' | null; prize: string; links?: { t: string; u: string }[]; twitch_title?: string | null; sponsor: string | null; rule: 'all' | 'subs' | 'hours' | 'points' | 'discord' | 'legends' | 'codes'; min_hours: number | null; created_by: string | null; created_at: string; pool: number;
   include_mods?: boolean; allow_past_winners?: boolean; allow_repeat?: boolean;
   points_cost?: number | null; entries_closed_at?: string | null; on_twitch?: boolean; reward_error?: string | null; entries?: number; tickets?: number;
-  on_stream?: boolean; ended_at?: string | null; reopened_at?: string | null;
+  on_stream?: boolean; ready_at?: string | null; ended_at?: string | null; reopened_at?: string | null;
   discord_channel?: string | null; discord_guild?: string | null; discord_error?: string | null; discord_read_at?: string | null;
   posts?: DiscordPost[] | null; posts_pending?: number;
   chances?: number; manual?: { id: number; name: string; n: number; source: string | null; by: string | null; at: string }[];
@@ -1701,13 +1701,15 @@ function tombolaHtml(): string {
     const drawn = r.draws.length > 0;
     const last = r.draws[r.draws.length - 1];
     // The code raffle never ends (owner, 20 Dec 2026): each draw starts a new list with the same settings,
-    // so it has no «Încheie tombola» (ending it would refuse every points code) and goes back to «Pe stream la extragere».
-    const again = r.rule === 'codes' && !r.on_stream;
-    const phase = drawn && !again ? 'Câștigător pe ecran' : r.entries_closed_at && r.rule !== 'codes' ? 'Înscrieri închise' : 'Înscrieri deschise';
+    // so it has no «Încheie tombola» (ending it would refuse every points code). On stream its winner shows only
+    // if drawn since it was put up (ready_at, migration 20270101520000).
+    const shown = r.rule === 'codes' ? !!last && !!r.on_stream && (!r.ready_at || Date.parse(last.drawn_at) >= Date.parse(r.ready_at)) : drawn;
+    const waits = r.rule === 'codes' || ((r.rule === 'discord' || r.rule === 'points' || r.rule === 'legends') && !r.entries_closed_at);
+    // «Arată pe stream» before the draw (owner, 20 Dec 2026): viewers see it coming, then «Trage la sorți» plays.
+    const phase = shown ? (r.on_stream ? 'Câștigător pe ecran' : 'Câștigător tras') : r.on_stream && waits ? 'Urmează extragerea' : r.entries_closed_at && r.rule !== 'codes' ? 'Înscrieri închise' : 'Înscrieri deschise';
     return `<li class="rf-item${r.on_stream ? ' on-stream' : ''} ${tone(r)}" style="display:block">
       <div class="rf-streamline">${r.pinned === 'main' ? '<span class="pill gold">Principală</span> ' : r.pinned === 'fixed' ? '<span class="pill rf-tag">Fixă</span> ' : ''}${r.on_stream ? `<span class="pill ok">Pe stream</span> <span class="muted">${phase}</span>`
-        : (r.rule === 'discord' || r.rule === 'points' || r.rule === 'legends' || r.rule === 'codes') && (!drawn || again) ? `<span class="pill off">Pe stream la extragere</span> <span class="muted">${phase}</span>`
-        : `<span class="pill off">Nu e pe stream</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Pune pe stream</button>`}</div>
+        : `<span class="pill off">Nu e pe stream</span> <span class="muted">${phase}</span> <button class="btn-ghost btn-s" data-act="raffleStream" data-id="${r.id}" data-on="1">Arată pe stream</button>`}</div>
       <div class="fgrid">
         <label class="inline" style="flex:1 1 260px">Premiul<input class="field" id="rf${r.id}Prize" maxlength="120" value="${esc(r.prize)}"></label>
         <label class="inline" style="flex:1 1 200px">Premiul e de la<input class="field" id="rf${r.id}Sponsor" maxlength="60" value="${esc(r.sponsor ?? '')}" placeholder="opțional" autocomplete="off"></label>
@@ -1734,7 +1736,7 @@ function tombolaHtml(): string {
         ${!r.entries_closed_at && r.rule !== 'codes' ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="0">Închide înscrierile</button>` : ''}
         ${r.entries_closed_at && !drawn && r.rule !== 'codes' ? `<button class="btn-ghost" data-act="raffleEntries" data-id="${r.id}" data-open="1">Redeschide înscrierile</button>` : ''}
         ${r.rule === 'points' && !r.entries_closed_at && !r.on_twitch && r.points_cost != null ? '<button class="btn-ghost" data-act="raffleSync">Pune pe Twitch din nou</button>' : ''}
-        ${last ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
+        ${last && (shown || r.rule !== 'codes') ? `<button class="btn-ghost" data-act="raffleReplay" data-id="${last.id}">Arată din nou pe stream</button>` : ''}
         ${r.on_stream ? `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="0">Scoate de pe stream</button>` : ''}
         <button class="btn-ghost" data-act="proofDownload" data-id="${r.id}">Descarcă log</button>
         ${r.rule === 'codes' ? '' : `<button class="btn-ghost btn-danger" data-act="raffleEnd" data-id="${r.id}">Încheie tombola</button>`}
@@ -1820,12 +1822,14 @@ function streamerTasks(): STask[] {
   if (bw && !S.bingo?.status.draws.length && !bingoPicksOpen()) out.push({ kind: 'BINGO', cls: 'ok', t: `${bw} cu bingo`, d: 'Tragerea la sorți', act: '<button class="btn-primary" data-act="bingoDraw">Trage la sorți</button>' });
   // The code raffle (migration 20270101360000): whenever someone typed a code since the last draw, with the chances;
   // the streamer draws when he wants (owner, 20 Dec 2026: not daily, so no «Tragerea zilnică» and no 20-hour wait).
+  const showBtn = (r: Raffle) => r.on_stream ? '<span class="pill ok">Pe stream</span> '
+    : `<button class="btn-ghost" data-act="raffleStream" data-id="${r.id}" data-on="1">Arată pe stream</button>`;
   for (const r of S.raffles) {
     if (r.rule === 'codes' && !r.ended_at && r.pool) out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize,
-      d: count(r.chances ?? r.pool, 'șansă', 'șanse'), act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}">Trage la sorți</button>`, quiet: true });
+      d: count(r.chances ?? r.pool, 'șansă', 'șanse'), act: `${showBtn(r)}<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}">Trage la sorți</button>`, quiet: true });
   }
   for (const r of S.raffles) if (!r.ended_at && r.entries_closed_at && !r.draws.length && r.rule !== 'codes') out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize, d: `Înscrieri închise · ${fmtInt(r.pool)} pe listă`,
-    act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>Trage la sorți</button>` });
+    act: `${showBtn(r)}<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>Trage la sorți</button>` });
   for (const p of dueRows(S.due.due)) out.push(isBundle(p)
     ? { kind: 'PREMIU', cls: 'off', t: `${p.bundle}: ${fmtInt(p.sum)}`, d: `Câștigat la roată · ultima ${when(p.at)}`, act: bundleBtn(p) }
     : { kind: 'PREMIU', cls: 'off', t: `${p.login} · ${p.prize ?? ''}${duePickTxt(p)}`, d: `${KIND_WHERE[p.kind]} ${when(p.at)}`,
@@ -2733,7 +2737,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     const closes = !r.entries_closed_at ? ' Înscrierile se închid.' : '';
     const waitN = r.rule === 'discord' ? r.posts_pending ?? 0 : 0;
     const wait = waitN ? ` ${waitN === 1 ? 'O postare neaprobată nu intră.' : `${waitN} postări neaprobate nu intră.`}` : '';
-    const onStream = (r.rule === 'discord' || r.rule === 'legends') && !r.on_stream ? ' Intră pe stream.' : '';
+    const onStream = (r.rule === 'discord' || r.rule === 'legends' || r.rule === 'points' || r.rule === 'codes') && !r.on_stream ? ' Intră pe stream.' : '';
     return ask(`Tragi la sorți «${r.prize}»?${closes}${wait}${onStream}`) &&
       call('mod_raffle_draw', { p_id: r.id }, r.on_stream || r.rule !== 'all' && r.rule !== 'subs' && r.rule !== 'hours' ? 'Tras.' : 'Tras. Tombola nu e pe stream.').then(() => { if (closes && r.rule === 'points') void syncRewards(); });
   },

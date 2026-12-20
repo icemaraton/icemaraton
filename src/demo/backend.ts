@@ -66,7 +66,7 @@ interface DemoRaffle {
   includeMods?: boolean; allowPast?: boolean; allowRepeat?: boolean;
   draws: { id: number; name: string; at: number; by: string; given: number | null; total: number; entrants?: string[]; shownAt?: number }[];
   /** On stream (one at a time) and ended (migration 20261221100000); when each entrant redeemed. */
-  onStream?: boolean; ended?: number | null; reopened?: number | null; entryAt?: Record<string, number>;
+  onStream?: boolean; readyAt?: number | null; ended?: number | null; reopened?: number | null; entryAt?: Record<string, number>;
   /** Discord (migration 20261224100000): the channel and the posts (demo: sample posts, no images). */
   channel?: string | null; posts?: { id: string; name: string; body: string; at: number; status: 'pending' | 'approved' | 'rejected'; by: string | null }[];
   /** Manual entries (migration 20261229100000): names added on /mod, n chances each. */
@@ -715,7 +715,7 @@ export class DemoBackend {
         .map((p) => ({ id: p.id, name: p.name, login: p.name, body: p.body, image: null, at: iso(p.at), status: p.status, by: p.by })) : null,
       posts_pending: (r.posts ?? []).filter((p) => p.status === 'pending').length,
       points_cost: r.pointsCost ?? null, entries_closed_at: iso(r.entriesClosed ?? null), on_twitch: r.rule === 'points' && r.pointsCost != null && !r.entriesClosed, reward_error: null, entries: (r.entries ?? []).length, tickets: (r.tickets ?? []).length,
-      on_stream: !!r.onStream, ended_at: iso(r.ended ?? null), reopened_at: iso(r.reopened ?? null),
+      on_stream: !!r.onStream, ready_at: iso(r.readyAt ?? null), ended_at: iso(r.ended ?? null), reopened_at: iso(r.reopened ?? null),
       pool: new Set(this.raffleCanWin(s, r).map((n) => n.toLowerCase())).size, chances: this.raffleCanWin(s, r).length,
       manual: [...(r.manual ?? [])].sort((x, y) => x.id - y.id).map((m) => ({ id: m.id, name: m.name, n: m.n, source: m.source, by: m.by, at: iso(m.at) })),
       draws: r.draws.map((d) => ({ id: d.id, login: d.name, drawn_at: iso(d.at), drawn_by: d.by, given_at: iso(d.given), total: d.total })),
@@ -783,12 +783,15 @@ export class DemoBackend {
   raffleStage(s: DemoState): import('../data/types').RaffleStage | null {
     const r = (s.raffles ?? []).find((x) => x.onStream && !x.ended);
     if (!r) return null;
-    const last = r.draws[r.draws.length - 1];
+    const latest = r.draws[r.draws.length - 1];
+    // The code raffle starts a new list after each draw: an older winner is not shown once it is put up again.
+    const last = latest && (r.rule !== 'codes' || !r.readyAt || latest.at >= r.readyAt) ? latest : undefined;
     const pool = this.rafflePool(s, r);
     const people = [...new Set(this.raffleChances(s, r))];
+    const waits = r.rule === 'codes' || ((r.rule === 'points' || r.rule === 'discord' || r.rule === 'legends') && !r.entriesClosed);
     return {
       id: r.id, prize: r.prize, sponsor: r.sponsor, rule: r.rule, hours: r.minHours, cost: r.pointsCost ?? null,
-      phase: last ? 'drawn' : r.entriesClosed ? 'closed' : 'open', count: people.length,
+      phase: last ? 'drawn' : waits ? 'ready' : r.entriesClosed ? 'closed' : 'open', count: people.length,
       entries: r.rule === 'points' || r.rule === 'discord' ? pool.map((name) => ({ name, at: r.entryAt?.[name] ?? r.at })).sort((a, b) => b.at - a.at).slice(0, 150) : [],
       sample: r.rule === 'points' || r.rule === 'discord' ? [] : [...people].sort(() => Math.random() - 0.5).slice(0, 80),
       winners: r.draws.map((d) => d.name),
@@ -1665,9 +1668,9 @@ export class DemoBackend {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));
         if (!r) return fail('no_raffle');
         if (a.p_on && r.ended) fail('raffle_ended');
-        if (a.p_on && (r.rule === 'discord' || r.rule === 'points') && !r.entriesClosed) fail('discord_entries_open');
         (s.raffles ?? []).forEach((x) => { if (x.id !== r.id) x.onStream = false; });
         r.onStream = !!a.p_on;
+        if (a.p_on) r.readyAt = Date.now();
       });
       case 'mod_raffle_end': return this.mutate((s) => {
         const r = (s.raffles ?? []).find((x) => x.id === Number(a.p_id));

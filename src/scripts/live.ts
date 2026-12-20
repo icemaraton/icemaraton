@@ -276,7 +276,7 @@ export class Live {
       const r = P.raffle;
       patch.raffle = r ? {
         id: Number(r.id), prize: String(r.prize ?? ''), sponsor: r.sponsor ?? null, rule: r.rule, hours: r.hours == null ? null : Number(r.hours), cost: r.cost == null ? null : Number(r.cost),
-        phase: r.phase === 'drawn' ? 'drawn' : r.phase === 'closed' ? 'closed' : 'open', count: Number(r.count) || 0,
+        phase: r.phase === 'drawn' ? 'drawn' : r.phase === 'ready' ? 'ready' : r.phase === 'closed' ? 'closed' : 'open', count: Number(r.count) || 0,
         entries: Array.isArray(r.entries) ? r.entries.map((e: Json) => ({ name: String(e.name ?? ''), at: Date.parse(e.at) })) : [],
         sample: Array.isArray(r.sample) ? r.sample.map(String) : [],
         winners: Array.isArray(r.winners) ? r.winners.map(String) : [],
