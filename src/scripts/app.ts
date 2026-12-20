@@ -689,7 +689,7 @@ const actions: Record<string, (arg: string, el: HTMLElement) => void> = {
       set({ codeInput: '' });
       const field = document.getElementById('secret-code') as HTMLInputElement | null;
       if (field) field.value = '';
-      if (r.kind === 'points') info('Cod secret', `+1 punct${r.sponsor ? ` ${r.sponsor}` : ''}. Ai ${r.points === 1 ? '1 punct' : `${r.points ?? 1} puncte`}.`);
+      if (r.kind === 'points') info('Cod secret', `+1 intrare la tombola${r.sponsor ? ` ${r.sponsor}` : ''}.`);
       else info('Cod secret', `Ai primit o rotire bonus${r.sponsor ? ` de la ${r.sponsor}` : ''}! Învârte roata.`);
     };
     if (demo) {

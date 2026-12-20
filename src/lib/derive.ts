@@ -76,10 +76,11 @@ export interface State {
   connFailures: number;
 }
 
-/** «Ai 3 puncte ASUS ROG.» from the viewer's «puncte» codes; '' when none. */
+/** «Ai 3 intrări la tombola ASUS ROG.» from the viewer's «puncte» codes since that sponsor's last daily draw
+ *  (owner, 20 Dec 2026: was «Ai 3 puncte ASUS ROG.»); '' when none. */
 const pointsLine = (list: { sponsor: string | null; points: number }[]): string => {
   const has = list.filter((x) => x.points > 0);
-  return has.length ? `Ai ${has.map((x) => `${x.points === 1 ? '1 punct' : `${x.points} puncte`}${x.sponsor ? ` ${x.sponsor}` : ''}`).join(' · ')}.` : '';
+  return has.length ? `Ai ${has.map((x) => `${x.points === 1 ? '1 intrare' : `${x.points} intrări`} la tombola${x.sponsor ? ` ${x.sponsor}` : ''}`).join(' · ')}.` : '';
 };
 
 export function initialState(): State {
