@@ -53,7 +53,8 @@ root.innerHTML = `
   <div class="scc-hole" id="scc-cam" style="${pos(HOLES.cam)}"><span data-hole="cam"></span></div>
   <section class="scc-panel scc-timer" id="scc-timer" style="${pos(BOX.timer)}">
     <p class="scc-tline"><span class="scc-tag" data-tag>LIVE</span><span class="scc-by" data-by></span></p>
-    <div class="scc-clock" data-clock>${['ZILE', 'ORE', 'MIN', 'SEC'].map((u, i) => `${i ? '<i class="scc-colon">:</i>' : ''}<div class="scc-cg"><b data-cg="${i}">00</b><span>${u}</span></div>`).join('')}</div>
+    <div class="scc-clock" data-clock>${['ZILE', 'ORE', 'MIN', 'SEC'].map((u, i) => `${i ? '<i class="scc-colon">:</i>' : ''}<div class="scc-cg"><b data-cg="${i}">00</b><span>${u}</span></div>`).join('')}
+      <div class="tm-gain scc-gain" data-gain aria-hidden="true"><span class="tg-l" data-gainl>TIMP ADĂUGAT</span><span class="tg-v" data-gainv></span></div></div>
     <p class="scc-raised"><span>Strâns</span><b data-raised>0 €</b></p>
   </section>
   <section class="scc-panel scc-tasks" id="scc-tasks" style="${pos(BOX.tasks)}">
@@ -107,6 +108,45 @@ function view(d: SiteData): SiteData {
   const r = d.rehearsal!;
   return { ...d, loaded: true, status: 'live', endsAt: r.endsAt, pausedUntil: r.pausedUntil, doubleFrom: r.doubleFrom, doubleUntil: r.doubleUntil, doubleSponsor: r.doubleUntil ? d.doubleSponsor ?? null : null };
 }
+// Time added (owner, 20 Dec 2026: a +6:00 sub was easy to miss here): the same moment as the small timer piece.
+// The clock dims, «TIMP ADĂUGAT +6:00» grows in and holds, then the digits jump to the new time; more time
+// arriving meanwhile adds up in the same moment. Not in calm / reduced motion.
+let shown = -1;
+let shownAt = 0;
+let gain: { delta: number; last: number; at: number } | null = null;
+const ranDown = (since: number, st: string) => (st === 'frozen' ? 0 : Math.round((Date.now() - since) / 1000));
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const fmtGain = (sec: number) => {
+  const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return `+${h ? `${h}:${pad2(m)}:${pad2(x)}` : `${m}:${pad2(x)}`}`;
+};
+/** true while the moment plays: the digits keep the old time until it ends. */
+function gainMoment(total: number, st: string): boolean {
+  if (data.loaded === false && !rehearsing(data)) { shown = -1; return false; }
+  if (gain) {
+    const more = total - gain.last + ranDown(gain.at, st);
+    if (more > 5) { gain.delta += more; setText($('[data-gainv]'), fmtGain(gain.delta)); }
+    gain.last = total; gain.at = Date.now();
+    return true;
+  }
+  const canGain = st === 'live' || st === 'frozen' || st === 'double';
+  const added = shown >= 0 ? total - shown + ranDown(shownAt, st) : 0;
+  shown = total; shownAt = Date.now();
+  if (!canGain || calm || added <= 5) return false;
+  const box = $('#scc-timer'), g = $('[data-gain]');
+  gain = { delta: added, last: total, at: Date.now() };
+  setText($('[data-gainl]'), st === 'double' ? 'TIMP ADĂUGAT · ×2' : 'TIMP ADĂUGAT');
+  setText($('[data-gainv]'), fmtGain(gain.delta));
+  box.classList.add('gaining');
+  g.classList.remove('go'); void g.offsetWidth; g.classList.add('go');
+  window.setTimeout(() => {
+    box.classList.remove('gaining');
+    shown = gain!.last; shownAt = Date.now();
+    gain = null;
+    drawTimer();
+  }, 1450);
+  return true;
+}
 function drawTimer() {
   const d = view(data);
   const v = derive({ ...initialState(), now: Date.now() }, d);
@@ -118,7 +158,8 @@ function drawTimer() {
   if (tag.dataset.state !== tagState) tag.dataset.state = tagState;   // only on a change: the attribute restyles the whole scene
   setText($('[data-by]'), st === 'double' && d.doubleSponsor ? `de la ${d.doubleSponsor}` : '');
   // Each digit in a same-width box, so the seconds never shift sideways (the font has no fixed-width figures).
-  [v.dd, v.hh, v.mm, v.ss].forEach((x, i) => {
+  const total = ((Number(v.dd) * 24 + Number(v.hh)) * 60 + Number(v.mm)) * 60 + Number(v.ss);
+  if (!gainMoment(total, st)) [v.dd, v.hh, v.mm, v.ss].forEach((x, i) => {
     const el = $(`[data-cg="${i}"]`);
     if (el.dataset.v !== x) { el.dataset.v = x; el.innerHTML = monoDigits(x); }
   });

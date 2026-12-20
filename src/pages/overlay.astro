@@ -578,7 +578,20 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .scc-tag[data-state="upcoming"], .scc-tag[data-state="ended"] { background: #2A3445; }
       .scc-tag[data-state="test"] { background: #F2C14E; color: #1A1300; }
       .scc-by { font: italic 800 22px 'Barlow Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #E6C46A; }
-      .scc-clock { display: flex; align-items: flex-start; justify-content: space-between; }
+      .scc-clock { position: relative; display: flex; align-items: flex-start; justify-content: space-between; }
+      /* Time added on «Camera de control» (owner, 20 Dec 2026): the small timer's moment (.tm-gain.go), sized for this box. */
+      .scc-gain { inset: -4px 0 0; height: auto; }
+      .scc-gain .tg-l { font-size: 15px; }
+      .scc-gain .tg-l::before, .scc-gain .tg-l::after { width: 56px; }
+      .scc-gain .tg-v { font-size: 60px; }
+      .scc-cg b { transition: opacity .3s ease; }
+      .scc-timer.gaining .scc-cg b { opacity: .12; }
+      .scc-timer.gaining { border-color: var(--ice); }
+      .scc[data-state="frozen"] .scc-gain .tg-l { color: #DFF6FF; }
+      .scc[data-state="frozen"] .scc-gain .tg-v { background-image: linear-gradient(180deg, #FFFFFF 25%, #E6F7FF 60%, #9FC4DA 100%); }
+      .scc[data-state="double"] .scc-gain .tg-l { color: #FFC98A; }
+      .scc[data-state="double"] .scc-gain .tg-v { background-image: linear-gradient(180deg, #FFFFFF 22%, #FFE3B0 55%, #FF9A3C 100%); }
+      .scc[data-state="double"] .scc-timer.gaining { border-color: #FFB547; }
       .scc-cg { display: flex; flex-direction: column; align-items: center; min-width: 78px; }
       .scc-cg b { font: italic 900 64px/0.95 'Barlow Condensed', sans-serif; color: #FFFFFF; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
       .scc-cg span { margin-top: 2px; font: 700 13px Barlow, sans-serif; letter-spacing: .22em; color: #9DB0C6; }
