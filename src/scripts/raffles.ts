@@ -83,7 +83,7 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
   if (r.rule === 'points') w.push({ label: `Puncte de canal${r.cost != null ? ` · ${fmtInt(r.cost)}` : ''}`, n: m?.tw ?? 0 });
   if (r.rule === 'discord') w.push({ label: 'Discord', n: m?.tw ?? 0 });
   if (r.rule === 'legends') for (const [k, label] of LEGENDS) w.push({ label, n: m?.cats?.includes(k) ? 1 : 0 });
-  // The daily code raffle (migration 20270101360000): one chance per code typed since the last draw.
+  // The code raffle (migration 20270101360000): one chance per code typed since the last draw.
   if (r.rule === 'codes') w.push({ label: `Cod secret${r.sponsor ? ` ${r.sponsor}` : ''} pe stream`, n: m?.codes ?? 0 });
   if (r.wheel || (m?.wheel ?? 0) > 0) w.push({ label: 'Bilet de la Roată', n: m?.wheel ?? 0 });
   if (r.external || (m?.ext ?? 0) > 0) w.push({ pre: 'Extra șansă cu ', label: 'Elodoku.com', post: ' (La categoria Events pe site se găsesc regulile)', n: m?.ext ?? 0, href: ELODOKU });
@@ -91,7 +91,8 @@ function ways(r: Raffle, m: Mine | undefined): Way[] {
 }
 
 function state(r: Raffle): string {
-  if (r.rule === 'codes') return '<span class="rf-state on">Tragere zilnică</span>';
+  // The code raffle never closes; the streamer draws when he wants (owner, 20 Dec 2026: not «Tragere zilnică»).
+  if (r.rule === 'codes') return '<span class="rf-state on">Înscrieri deschise</span>';
   if (r.winners.length) return '<span class="rf-state won">Tras la sorți</span>';
   if (!r.open) return '<span class="rf-state">Înscrieri închise</span>';
   if (r.atStart) return '<span class="rf-state">De la start</span>';

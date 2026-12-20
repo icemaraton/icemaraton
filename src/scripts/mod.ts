@@ -72,7 +72,7 @@ const errors: Record<string, string> = {
   bad_interval: 'Intervalul: între 0,5 și 24 de ore, «de la» cel mult cât «până la».',
   too_many_words: 'Cel mult 300 de cuvinte.',
   points_need_sponsor: 'Scrie la Oferit de al cui e punctul.',
-  points_no_raffle: 'Nu există tombolă zilnică pentru sponsorul ăsta. Scrie numele exact ca la tombolă.',
+  points_no_raffle: 'Nu există tombolă cu coduri pentru sponsorul ăsta. Scrie numele exact ca la tombolă.',
   bad_kind: 'Alege ce dă codul.',
   bad_clip: 'Linkul începe cu https://',
   timer_ended: 'Maratonul s-a încheiat.',
@@ -730,7 +730,7 @@ function autoCodeHtml(kind: AutoKind): string {
   const draft = free.map((w) => w.w).join('\n');
   const next = a.on && a.nextAt ? (Date.parse(a.nextAt) <= Date.now() ? 'la următorul LIVE' : `${shortWhen(a.nextAt)}`) : '';
   return `<section class="card wide" id="${pts ? 'auto-code-points' : 'auto-code'}">
-    <div class="card-head"><h2>Cod secret automat · ${pts ? `Puncte ${esc(a.sponsor ?? 'sponsor')}` : 'Rotire bonus'} ${tip(pts ? 'Fiecare cod folosit = o șansă la tombola zilnică a sponsorului. Doar cât e LIVE și streamerul e pe Twitch.' : 'Doar cât e LIVE și streamerul e pe Twitch.')}</h2>
+    <div class="card-head"><h2>Cod secret automat · ${pts ? `Puncte ${esc(a.sponsor ?? 'sponsor')}` : 'Rotire bonus'} ${tip(pts ? 'Fiecare cod folosit = o șansă la tombola sponsorului. Doar cât e LIVE și streamerul e pe Twitch.' : 'Doar cât e LIVE și streamerul e pe Twitch.')}</h2>
       <span class="head-stat">${a.on ? `<span class="pill ok">Pornit</span>${next ? ` următorul: <strong>${esc(next)}</strong>` : ''}` : '<span class="pill off">Oprit</span>'}</span></div>
     ${a.lastError ? `<p class="hint" style="color:var(--warn,#FFB020)">Eroare: ${esc(a.lastError)}</p>` : ''}
     <div class="row">
@@ -856,7 +856,7 @@ function waiting(id: string): { n: number; warn?: boolean } {
       + (r.discord_error ? 1 : 0) + (r.posts_pending ?? 0), 0) };
     case 'bingo': return { n: S.bingo?.status.winners.length && !S.bingo.status.draws.length ? S.bingo.status.winners.length : 0 };
     case 'cronometru': return { n: S.status && !S.status.broadcaster_connected ? 1 : 0, warn: true };
-    case 'de-facut': return { n: streamerTasks().length };
+    case 'de-facut': return { n: streamerTasks().filter((x) => !x.quiet).length };
     case 'checklist': return { n: CHECK.filter((c) => !checkState(c).done).length, warn: true };
     default: return { n: 0 };
   }
@@ -1783,7 +1783,8 @@ function todoHtml(): string {
 // «De făcut» for the streamer (owner, 25 Nov 2026: «he does not have time to cycle through the
 // entire console»): one list of what viewers paid for or won, oldest first per kind, each with
 // its own button. Moderators see it too.
-type STask = { kind: string; cls: string; t: string; d: string; act: string };
+/** quiet: listed, but not counted in the red dot or the title count (the code raffle, drawn whenever the streamer wants). */
+type STask = { kind: string; cls: string; t: string; d: string; act: string; quiet?: boolean };
 function streamerTasks(): STask[] {
   const out: STask[] = [];
   const raised = Number(S.stats?.raised ?? 0);
@@ -1797,11 +1798,11 @@ function streamerTasks(): STask[] {
   });
   const bw = S.bingo?.status.winners.length ?? 0;
   if (bw && !S.bingo?.status.draws.length && !bingoPicksOpen()) out.push({ kind: 'BINGO', cls: 'ok', t: `${bw} cu bingo`, d: 'Tragerea la sorți', act: '<button class="btn-primary" data-act="bingoDraw">Trage la sorți</button>' });
-  // The daily code raffle (migration 20270101360000): once a day, when someone typed a code since the last draw.
+  // The code raffle (migration 20270101360000): whenever someone typed a code since the last draw, with the chances;
+  // the streamer draws when he wants (owner, 20 Dec 2026: not daily, so no «Tragerea zilnică» and no 20-hour wait).
   for (const r of S.raffles) {
-    const last = r.draws[r.draws.length - 1];
-    if (r.rule === 'codes' && !r.ended_at && r.pool && (!last || Date.now() - Date.parse(last.drawn_at) > 20 * 3600_000)) out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize,
-      d: `Tragerea zilnică · ${count(r.chances ?? r.pool, 'șansă', 'șanse')}`, act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}">Trage la sorți</button>` });
+    if (r.rule === 'codes' && !r.ended_at && r.pool) out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize,
+      d: count(r.chances ?? r.pool, 'șansă', 'șanse'), act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}">Trage la sorți</button>`, quiet: true });
   }
   for (const r of S.raffles) if (!r.ended_at && r.entries_closed_at && !r.draws.length && r.rule !== 'codes') out.push({ kind: 'TOMBOLĂ', cls: 'ok', t: r.prize, d: `Înscrieri închise · ${fmtInt(r.pool)} pe listă`,
     act: `<button class="btn-primary" data-act="raffleDraw" data-id="${r.id}"${r.pool ? '' : ' disabled'}>Trage la sorți</button>` });
@@ -1812,8 +1813,8 @@ function streamerTasks(): STask[] {
   return out;
 }
 function streamerTasksHtml(): string {
-  const list = streamerTasks();
-  return `<section class="card wide flush" id="de-facut"><h2>De făcut${list.length ? ` · ${list.length}` : ''}</h2>
+  const list = streamerTasks(), due = list.filter((x) => !x.quiet).length;
+  return `<section class="card wide flush" id="de-facut"><h2>De făcut${due ? ` · ${due}` : ''}</h2>
     ${list.length ? list.map((x) => `<div class="ib st-row"><span class="pill ${x.cls} ib-tag">${x.kind}</span><span class="ib-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span><span class="ib-a st-a">${x.act}</span></div>`).join('') : '<p class="muted flush-p">Nimic de făcut.</p>'}
   </section>`;
 }
