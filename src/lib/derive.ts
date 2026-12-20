@@ -332,7 +332,7 @@ export function derive(s: State, d: SiteData) {
     : 'Încă nimic azi.';
   const recentFeed = d.ticker.filter((t) => t.time !== '—').slice(0, 6).map((t) => ({ ...t, agoText: t.at ? ago(t.at, s.now) : '' }));
 
-  const loyalRows = d.loyal.map((l, i) => ({ rank: i + 1, name: l.name, hours: count(l.hours, 'oră', 'ore'), streak: l.streak,
+  const loyalRows = d.loyal.map((l, i) => ({ rank: i + 1, name: l.name, hours: l.minutes != null ? duration(l.minutes * 60) : count(l.hours, 'oră', 'ore'), streak: l.streak,
     streakText: l.streak ? `${count(l.streak, 'zi', 'zile')} la rând` : '', badges: l.badges.map((b) => badgeLabels[b] ?? b),
     badgeIds: badgeDefs.filter((b) => l.badges.includes(b.id)).map((b) => b.id),
     who: Object.fromEntries(l.badges.map((b) => [b, d.badgeCounts?.[b] !== undefined ? `O au ${count(d.badgeCounts[b], 'om', 'oameni')} din chat` : ''])) as Record<string, string> }));

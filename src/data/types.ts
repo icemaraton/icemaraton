@@ -64,7 +64,8 @@ export interface Loyalty { hours: number; streak: number; best: number; days: nu
 /** Today's totals (Romania calendar day). */
 export interface Today { seconds: number; people: number; subs: number; donated: number; bits: number; events: number }
 /** Fidelii: top watchers by hours, daily streak (days with 30+ min in chat) and badges. */
-export interface Loyal { name: string; hours: number; streak: number; badges: string[] }
+/** minutes: total minutes in chat (since 20 Dec 2026; older caches send hours only). */
+export interface Loyal { name: string; hours: number; minutes?: number; streak: number; badges: string[] }
 /** Free community goal: hours watched together unlock stream events. */
 export interface Together { hours: number; goals: { title: string; hours: number }[] }
 /** "Acum pe stream": Twitch title + game, or a moderator note. */

@@ -287,7 +287,7 @@ export class Live {
       patch.today = { seconds: Number(t.seconds) || 0, people: Number(t.people) || 0, subs: Number(t.subs) || 0, donated: Number(t.donated) || 0, bits: Number(t.bits) || 0, events: Number(t.events) || 0 };
     }
     if (has('loyal') && Array.isArray(P.loyal)) {
-      patch.loyal = P.loyal.map((l: Json) => ({ name: String(l.name), hours: Number(l.hours) || 0, streak: Number(l.streak) || 0, badges: Array.isArray(l.badges) ? l.badges.map(String) : [] }));
+      patch.loyal = P.loyal.map((l: Json) => ({ name: String(l.name), hours: Number(l.hours) || 0, minutes: l.minutes == null ? undefined : Number(l.minutes) || 0, streak: Number(l.streak) || 0, badges: Array.isArray(l.badges) ? l.badges.map(String) : [] }));
     }
     if (has('together') && P.together) {
       patch.together = { hours: Number(P.together.hours) || 0, goals: (P.together.goals ?? []).map((g: Json) => ({ title: String(g.title), hours: Number(g.hours) || 0 })) };
