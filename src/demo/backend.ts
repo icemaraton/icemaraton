@@ -835,11 +835,13 @@ export class DemoBackend {
     try { return { ...d, ...JSON.parse(localStorage.getItem('icemaraton-demo-code-opts') ?? '{}') }; } catch { return d; }
   }
   /** Cod secret automat (migration 20270101410000): settings only; the demo never shows the codes by itself. */
-  get autoCode(): { on: boolean; minMinutes: number; maxMinutes: number; validMinutes: number; screenSecs: number; maxClaims: number | null; sponsor: string | null; nextAt: string | null; words: string[] } {
-    try { const v = localStorage.getItem('icemaraton-demo-auto-code'); if (v) return JSON.parse(v); } catch { /* storage blocked */ }
-    return { on: false, minMinutes: 240, maxMinutes: 300, validMinutes: 10, screenSecs: 60, maxClaims: null, sponsor: null, nextAt: null, words: [] };
+  // Row per kind: 'spin' (rotire bonus) and 'points' (sponsor points, ASUS ROG by default).
+  get autoCode(): Record<'spin' | 'points', { on: boolean; minMinutes: number; maxMinutes: number; validMinutes: number; screenSecs: number; maxClaims: number | null; sponsor: string | null; nextAt: string | null; words: string[] }> {
+    const d = (sponsor: string | null) => ({ on: false, minMinutes: 240, maxMinutes: 300, validMinutes: 10, screenSecs: 60, maxClaims: null, sponsor, nextAt: null, words: [] as string[] });
+    try { const v = localStorage.getItem('icemaraton-demo-auto-code-2'); if (v) return JSON.parse(v); } catch { /* storage blocked */ }
+    return { spin: d(null), points: d('ASUS ROG') };
   }
-  set autoCode(o) { try { localStorage.setItem('icemaraton-demo-auto-code', JSON.stringify(o)); } catch { /* storage blocked */ } }
+  set autoCode(o) { try { localStorage.setItem('icemaraton-demo-auto-code-2', JSON.stringify(o)); } catch { /* storage blocked */ } }
   set codeOpts(o) { try { localStorage.setItem('icemaraton-demo-code-opts', JSON.stringify(o)); } catch { /* storage blocked */ } }
   codeShow(sponsor: string | null, minutes = 10, kind: 'spin' | 'points' = 'spin', word: string | null = null) {
     return this.mutate((s) => {
@@ -1409,7 +1411,7 @@ export class DemoBackend {
       wheel: s.prizes.map((p) => ({ short_label: p.short, full_label: p.full, win_label: p.win, sponsor: p.sponsor, is_win: p.isWin, weight: p.weight, raffle_id: p.raffle ?? null })),
       codes: s.codes.map((c, i) => ({ id: i, kind: c.kind ?? 'spin', code: c.code, sponsor: c.sponsor, shown_at: iso(c.shownAt), expires_at: iso(c.expiresAt), claims: c.claims, max: c.max ?? null, screen: c.screen })),
       codeOpts: { ...this.codeOpts },
-      autoCode: this.rpc('mod_auto_code', {}) as any,
+      autoCode: this.rpc('mod_auto_codes', {}) as any,
       overlayKey: 'demo',
       report: this.sponsorReport(),
       mods: s.mods.map((login) => ({ login, display_name: login === 'icemanlucky' ? 'Icemanlucky' : null })),
@@ -1451,12 +1453,13 @@ export class DemoBackend {
         return this.codeShow(a.p_sponsor ?? null, Number(a.p_minutes) || 10, p?.kind === 'points' ? 'points' : 'spin', p?.word ?? null);
       }
       case 'mod_code_options': return { ...this.codeOpts };
+      case 'mod_auto_codes': return { spin: this.rpc('mod_auto_code', { kind: 'spin' }), points: this.rpc('mod_auto_code', { kind: 'points' }) };
       case 'mod_auto_code': {
-        const o = this.autoCode, used = new Set(this.load().codes.map((c) => c.code.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()));
-        return { ...o, lastAt: null, lastError: null, by: null, words: o.words.map((w) => ({ w, used: used.has(w.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()) })) };
+        const k = a.kind === 'points' ? 'points' : 'spin', o = this.autoCode[k], used = new Set(this.load().codes.map((c) => c.code.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()));
+        return { ...o, kind: k, lastAt: null, lastError: null, by: null, words: o.words.map((w) => ({ w, used: k === 'spin' && used.has(w.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase()) })) };
       }
       case 'mod_auto_code_set': {
-        const o = this.autoCode, p = (a.p ?? {}) as Record<string, any>;
+        const p = (a.p ?? {}) as Record<string, any>, k: 'spin' | 'points' = p.kind === 'points' ? 'points' : 'spin', all = this.autoCode, o = all[k];
         const on = p.on ?? o.on, min = p.minMinutes ?? o.minMinutes, max = p.maxMinutes ?? o.maxMinutes;
         if (!(min >= 30 && max <= 1440 && min <= max)) fail('bad_interval');
         const valid = p.validMinutes ?? o.validMinutes, screen = p.screenSecs ?? o.screenSecs;
@@ -1473,8 +1476,11 @@ export class DemoBackend {
         }
         const gap = () => new Date(Date.now() + (min + Math.random() * (max - min)) * 60_000).toISOString();
         const nextAt = !on ? null : p.now ? new Date().toISOString() : !o.on || !o.nextAt || min !== o.minMinutes || max !== o.maxMinutes ? gap() : o.nextAt;
-        this.autoCode = { on, minMinutes: min, maxMinutes: max, validMinutes: valid, screenSecs: screen,
-          maxClaims: 'maxClaims' in p ? (Number(p.maxClaims) || null) : o.maxClaims, sponsor: 'sponsor' in p ? (String(p.sponsor ?? '').trim() || null) : o.sponsor, nextAt, words };
+        const sponsor = 'sponsor' in p ? (String(p.sponsor ?? '').trim() || null) : o.sponsor;
+        if (k === 'points' && !sponsor) fail('points_need_sponsor');
+        all[k] = { on, minMinutes: min, maxMinutes: max, validMinutes: valid, screenSecs: screen,
+          maxClaims: 'maxClaims' in p ? (Number(p.maxClaims) || null) : o.maxClaims, sponsor, nextAt, words };
+        this.autoCode = all;
         return null;
       }
       case 'mod_code_end': return this.codeEnd();
