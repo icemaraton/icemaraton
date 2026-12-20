@@ -1590,7 +1590,10 @@ export class DemoBackend {
         for (const n of entries) get(n).tw++;
         for (const n of r.tickets ?? []) get(n).wheel++;
         for (const x of [...(r.manual ?? [])].sort((p, q) => q.id - p.id)) { const p = get(x.name); p.ext += x.n; p.rows.push(x.id); }
-        return [...m.values()].map((p) => ({ ...p, total: p.tw + p.wheel + p.ext + p.leg + p.codes })).sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
+        // Like the server: an outside name that matches no account gets the key 'n:<name>' (here: no other source and not me).
+        const me = this.load().viewer.name.toLowerCase();
+        return [...m.values()].map((p) => ({ ...p, key: p.ext && !p.tw && !p.wheel && !p.leg && !p.codes && p.key !== me ? `n:${p.key}` : p.key, total: p.tw + p.wheel + p.ext + p.leg + p.codes }))
+          .sort((p, q) => q.total - p.total || p.name.localeCompare(q.name));
       }
       case 'raffle_lists': {
         // Public totals (migrations 20270101180000/190000): people and chances, no names.

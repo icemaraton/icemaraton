@@ -1584,6 +1584,18 @@ async function loadPeople(id: number) {
   const n = document.getElementById(`rf${id}PeopleN`);
   if (n) n.textContent = count(people.get(id)!.list.length, 'persoană', 'persoane');
 }
+/** After outside chances are added: names that match no account on the site (key 'n:') get a warning,
+ *  since that player can't see the chance on their card (owner, 20 Dec 2026). */
+async function warnUnknown(id: number, names: string[]) {
+  const r = S.raffles.find((x) => x.id === id);
+  if (!r || !(r.rule === 'points' || r.rule === 'discord' || r.rule === 'legends' || r.rule === 'codes')) return;
+  people.delete(id);
+  await loadPeople(id);
+  const list = people.get(id)?.list ?? [];
+  const want = new Set(names.map((n) => n.trim().toLowerCase()));
+  const bad = list.filter((p) => p.key.startsWith('n:') && want.has(p.key.slice(2))).map((p) => p.name);
+  if (bad.length) say(`Necunoscut pe site: ${bad.join(', ')}. Verifică să fie numele de Twitch.`, true);
+}
 function peopleRows(r: Raffle): string {
   const got = people.get(r.id);
   if (!got) return '<li class="muted">Se încarcă…</li>';
@@ -1599,7 +1611,9 @@ function peopleRows(r: Raffle): string {
   const rows = hit.slice(0, 100).map((p) => {
     const parts = [p.tw ? `${src} ${p.tw}` : '', p.wheel ? `roată ${p.wheel}` : '', p.ext ? `Elodoku.com ${p.ext}` : '',
       p.leg ? `top 5 ${(p.cats ?? []).map((c) => LEG_CAT[c] ?? c).join(', ')}` : '', p.codes ? `${p.codes === 1 ? 'un cod' : `${fmtInt(p.codes)} coduri`}` : ''].filter(Boolean).join(' · ');
-    return `<li><span class="grow"><strong>${esc(p.name)}</strong><br><span class="muted">${parts}</span></span>
+    // An outside name that matches no site account (key 'n:'): the player can't see that chance (owner, 20 Dec 2026).
+    const unknown = p.ext > 0 && p.key.startsWith('n:') ? ' <span class="pill warn">Necunoscut pe site</span>' : '';
+    return `<li><span class="grow"><strong>${esc(p.name)}</strong>${unknown}<br><span class="muted">${parts}</span></span>
       <strong class="rf-tot" title="Șanse">${fmtInt(p.total)}</strong>
       ${drawn || !ext ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
       <button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(p.login || p.name)}" aria-label="O șansă externă în plus pentru ${esc(p.name)}">+1</button>`}</li>`;
@@ -2652,7 +2666,8 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     const id = Number(el.dataset.id), name = el.dataset.name ?? '';
     manualOpen.add(id);
     peopleQ.delete(id);
-    return call('mod_raffle_manual_step', { p_id: id, p_name: name, p_row: null, p_delta: 1 }, `+1 șansă: ${name}.`);
+    return call('mod_raffle_manual_step', { p_id: id, p_name: name, p_row: null, p_delta: 1 }, `+1 șansă: ${name}.`)
+      .then(() => warnUnknown(id, [name]));
   },
   pplMinus: (el) => {
     const id = Number(el.dataset.id);
@@ -2667,7 +2682,8 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     if (!p.rows.length) return say('Scrie cel puțin un nume.', true);
     const n = p.rows.reduce((t, x) => t + x.n, 0);
     manualOpen.add(id);
-    return call('mod_raffle_manual_add', { p_id: id, p_rows: p.rows, p_source: val(`rf${id}Source`) || null }, `Adăugat: ${count(n, 'șansă', 'șanse')}.`);
+    return call('mod_raffle_manual_add', { p_id: id, p_rows: p.rows, p_source: val(`rf${id}Source`) || null }, `Adăugat: ${count(n, 'șansă', 'șanse')}.`)
+      .then(() => warnUnknown(id, p.rows.map((x) => x.name)));
   },
   manualDel: (el) => {
     const id = Number(el.dataset.id), row = el.dataset.row ? Number(el.dataset.row) : null;
