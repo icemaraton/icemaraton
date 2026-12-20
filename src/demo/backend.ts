@@ -870,7 +870,7 @@ export class DemoBackend {
       const norm = clean(code);
       const now = Date.now();
       const c = s.codes.find((x) => clean(x.code) === norm && x.shownAt <= now && x.expiresAt > now);
-      if (!c) fail('bad_code');
+      if (!c) fail(s.codes.some((x) => clean(x.code) === norm && x.expiresAt <= now) ? 'code_expired' : 'bad_code');
       if (c!.mine) fail('already_claimed');
       if (c!.max && c!.claims >= c!.max) fail('code_used_up');
       c!.mine = true; c!.claims += 1;
