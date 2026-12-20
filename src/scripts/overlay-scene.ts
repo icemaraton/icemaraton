@@ -528,7 +528,9 @@ const emoteSrc = document.getElementById('ov-assets')?.dataset.emote ?? '';
 
 // ---- Secret code (calm panel) ----------------------------------------------------------
 // Two kinds (19 Dec 2026): «rotire» (bonus spin) and «puncte» (a point for a sponsor); the header
-// says which. A code leaves after its screen time and never comes back (one of each kind can be live).
+// says which, the line under the code what it gives («+1 roată gratis» / «+1 intrare tombolă», owner, 20 Dec 2026).
+// A code leaves after its screen time and never comes back (one of each kind can be live). Codes are told apart
+// by text + end time: the automatic ASUS words repeat (migration 20270101430000), each time a new code.
 let shownCode = '';
 /** A word up to 16 characters: shrink the big code until it fits its box. */
 function fitCode(t: HTMLElement | null) {
@@ -543,14 +545,14 @@ function showCode(c: { code: string; sponsor: string | null; expires_at: string;
   const el = $('.ov-code');
   if (!show.has('code')) return;
   if (!c) { if (shownCode && !shownCode.startsWith('TEST')) { el.classList.remove('show'); shownCode = ''; } return; }
-  if (c.code === shownCode || seenCodes.has(c.code)) return;
-  shownCode = c.code;
-  seenCodes.add(c.code);
+  const key = `${c.code}|${c.expires_at}`;
+  if (key === shownCode || seenCodes.has(key)) return;
+  shownCode = key;
+  seenCodes.add(key);
   const end = Date.parse(c.expires_at);
   const sp = c.sponsor ? esc(c.sponsor.toUpperCase()) : '';
   const head = c.kind === 'points' ? `PUNCTE${sp ? ` ${sp}` : ''}` : 'ROTIRE BONUS';
-  const sub = c.kind === 'points' ? 'Scrie-l pe site, la Roata lui Lucky · +1 punct'
-    : `Scrie-l pe site, la Roata lui Lucky${sp ? ` · oferit de <strong>${sp}</strong>` : ''}`;
+  const sub = `Scrie-l pe site, la Roata lui Lucky · <strong>${c.kind === 'points' ? '+1 intrare tombolă' : '+1 roată gratis'}</strong>`;
   el.innerHTML = `<p class="cd-head"><span>COD SECRET · ${head}</span><span data-cleft></span></p><p class="cd-code" style="white-space:nowrap">${esc(c.code)}</p><p class="cd-sub">${sub}</p>`;
   fitCode(el.querySelector<HTMLElement>('.cd-code'));
   el.classList.add('show');
@@ -561,7 +563,7 @@ function showCode(c: { code: string; sponsor: string | null; expires_at: string;
   };
   tick();
   codeTimer = window.setInterval(tick, 1000);
-  window.setTimeout(() => { if (shownCode === c.code) { el.classList.remove('show'); clearInterval(codeTimer); } }, Math.max(5_000, Math.min(screenSecs(c) * 1000, end - Date.now())));
+  window.setTimeout(() => { if (shownCode === key) { el.classList.remove('show'); clearInterval(codeTimer); } }, Math.max(5_000, Math.min(screenSecs(c) * 1000, end - Date.now())));
 }
 
 // ---- «Sponsorii» piece (?part=sponsors): the Sponsori one at a time -------------------------

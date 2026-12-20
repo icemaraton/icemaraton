@@ -75,10 +75,11 @@ let codeTimer: number | undefined;
 const seenCodes = new Set<string>();
 function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null; kind?: 'spin' | 'points' } | null) {
   if (!c) { if (shownCode) { codeEl.classList.remove('show'); shownCode = ''; } return; }
-  if (c.code === shownCode || seenCodes.has(c.code)) return;
-  shownCode = c.code;
-  seenCodes.add(c.code);
-  const what = c.kind === 'points' ? `pentru un punct${c.sponsor ? ` ${esc(c.sponsor)}` : ''}` : `pentru o rotire bonus${c.sponsor ? ` · oferit de ${esc(c.sponsor)}` : ''}`;
+  const key = `${c.code}|${c.expires_at}`;   // the automatic ASUS words repeat: text + end time is one code
+  if (key === shownCode || seenCodes.has(key)) return;
+  shownCode = key;
+  seenCodes.add(key);
+  const what = c.kind === 'points' ? '· +1 intrare tombolă' : '· +1 roată gratis';
   codeEl.innerHTML = `COD SECRET<span class="code" style="white-space:nowrap">${esc(c.code)}</span><small>Scrie-l pe ${esc(location.host)} ${what}</small>`;
   const big = codeEl.querySelector<HTMLElement>('.code');
   if (big && big.scrollWidth > big.clientWidth) big.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(big).fontSize) * big.clientWidth / big.scrollWidth)}px`;
