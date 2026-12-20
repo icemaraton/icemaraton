@@ -129,7 +129,7 @@ export const badgeIcons = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
 };
 export const badgeDefs: { id: string; label: string; tier: BadgeTier; icon: keyof typeof badgeIcons; how: string }[] = [
-  { id: 'og', label: 'Ziua 1 OG', tier: 'bronze', icon: 'star', how: 'În chat pe 20 decembrie.' },
+  { id: 'og', label: 'Ziua 1 OG', tier: 'bronze', icon: 'star', how: 'În chat pe 19 sau 20 decembrie.' },
   { id: 'h10', label: '10 ore', tier: 'bronze', icon: 'clock', how: '10 ore în chat.' },
   { id: 'night', label: 'Tura de noapte', tier: 'silver', icon: 'moon', how: 'O oră în chat între 00:00 și 06:00.' },
   { id: 'streak7', label: 'Serie de 7 zile', tier: 'gold', icon: 'bolt', how: '7 zile la rând în chat.' },
