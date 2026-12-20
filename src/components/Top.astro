@@ -1,5 +1,5 @@
 ---
-// Snowfall, toast, ticker and navbar.
+// Toast, ticker and navbar (the snowfall was taken off on 20 Dec 2026: GPU).
 import Emote from './Emote.astro';
 import { v, iff } from '../lib/ssr';
 import { views } from '../lib/views';
@@ -14,13 +14,9 @@ const links: [string, string, string][] = [
 ];
 const cond = "'Barlow Condensed', sans-serif";
 ---
-<div {...iff('showSnow')}>
-  <div class="snow" aria-hidden="true"></div>
-  <div class="snow-front" aria-hidden="true"></div>
-</div>
 <script is:inline>
-  // Snow, ticker and glints pause while this window isn't focused (a viewer gaming with the site on
-  // another screen): it ran at the screen's refresh rate and cost them frames (20 Dec 2026).
+  // Viewers reported low framerates with the site open (20 Dec 2026): the snow was taken off and
+  // the ticker and glints pause while this window isn't focused (a viewer gaming on another screen).
   // Not inside a frame (the pitch pages embed the site), where the page rarely has focus.
   if (window.top === window) {
     const idle = (on) => document.documentElement.classList.toggle('fx-idle', on);
@@ -28,6 +24,22 @@ const cond = "'Barlow Condensed', sans-serif";
     addEventListener('focus', () => idle(false));
     idle(!document.hasFocus());
   }
+  // The ticker moves at a fixed, slow speed (px per second), however many events it holds;
+  // before, it crossed its whole length in 50 s, so more events made it faster (~200 px/s).
+  addEventListener('DOMContentLoaded', () => {
+    const m = document.querySelector('.marquee');
+    if (!m) return;
+    const PX_PER_S = 30;
+    let half = 0;
+    const pace = () => {
+      const w = Math.round(m.scrollWidth / 2);
+      if (!w || w === half) return;
+      half = w;
+      m.style.animationDuration = Math.max(20, Math.round(w / PX_PER_S)) + 's';
+    };
+    pace();
+    new MutationObserver(pace).observe(m, { childList: true, subtree: true });
+  });
 </script>
 
 <!-- TOAST -->

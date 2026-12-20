@@ -32,13 +32,9 @@ input, select, textarea { font: inherit; }
 /* Snowfall: two tiled layers fixed to the viewport, moved with transform (GPU, no repaint).
    Each layer is one tile larger than the screen and loops after one tile, so it never shows an edge.
    Same speed as before: back 4.7 / 23.6 px/s, front -15.4 / 61.5 px/s. */
-.snow { position: fixed; top: -260px; left: -260px; right: 0; bottom: 0; pointer-events: none; opacity: .85; background-image: radial-gradient(1.5px 1.5px at 20px 30px, #FFFFFF, transparent 70%), radial-gradient(1.2px 1.2px at 90px 120px, rgba(255,255,255,.85), transparent 70%), radial-gradient(2px 2px at 160px 60px, #FFFFFF, transparent 70%), radial-gradient(1.2px 1.2px at 230px 190px, rgba(255,255,255,.8), transparent 70%), radial-gradient(1.8px 1.8px at 60px 220px, rgba(255,255,255,.9), transparent 70%), radial-gradient(1px 1px at 200px 250px, rgba(255,255,255,.7), transparent 70%); background-size: 260px 260px; will-change: transform; animation: snowfall 11s linear infinite; }
-.snow-front { position: fixed; top: -400px; left: 0; right: -400px; bottom: 0; pointer-events: none; z-index: 6; opacity: .6; background-image: radial-gradient(3px 3px at 40px 60px, #FFFFFF, transparent 70%), radial-gradient(2.5px 2.5px at 230px 150px, rgba(255,255,255,.9), transparent 70%), radial-gradient(3.5px 3.5px at 130px 310px, rgba(255,255,255,.85), transparent 70%), radial-gradient(2.5px 2.5px at 340px 40px, rgba(255,255,255,.9), transparent 70%), radial-gradient(3px 3px at 300px 260px, rgba(255,255,255,.8), transparent 70%); background-size: 400px 400px; will-change: transform; animation: snowfront 6.5s linear infinite; }
-@keyframes snowfall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(52px, 260px, 0); } }
-@keyframes snowfront { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100px, 400px, 0); } }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.fx-idle .snow, .fx-idle .snow-front, .fx-idle .marquee, .fx-idle .glint { animation-play-state: paused; }
-.marquee { display: flex; width: max-content; animation: marquee 50s linear infinite; }
+.fx-idle .marquee, .fx-idle .glint { animation-play-state: paused; }
+.marquee { display: flex; width: max-content; animation: marquee 300s linear infinite; } /* duration set by Top.astro: 30 px/s */
 .ice-text { display: inline-block; padding-right: .06em; background: linear-gradient(180deg, #FFFFFF 18%, #CDF2FF 58%, var(--ice) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Clock digits in same-width boxes (monoDigits in src/lib/format.ts), so the seconds never shift sideways. */
 .dg { display: inline-block; width: .54em; text-align: center; }
@@ -58,7 +54,7 @@ input, select, textarea { font: inherit; }
 .ptile:hover { border-color: var(--ice); background: #0D131C; }
 
 @media (prefers-reduced-motion: reduce) {
-  .snow, .snow-front, .marquee, .glint, .pop { animation: none; }
+  .marquee, .glint, .pop { animation: none; }
   .pop { display: none; }
   .wheel, .tick { transition: none; }
 }
