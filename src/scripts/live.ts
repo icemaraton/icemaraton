@@ -317,8 +317,11 @@ export class Live {
       const t = P.tasks;
       patch.tasks = t && Array.isArray(t.menu) ? {
         menu: t.menu.map((m: Json) => ({ price: Number(m.price) || 0, title: String(m.title ?? '') })),
-        queue: (t.queue ?? []).map((x: Json) => ({ id: Number(x.id), price: Number(x.price) || 0, title: String(x.title ?? ''), name: String(x.name ?? 'Anonim'), at: Date.parse(x.at) })),
+        // note = «Ce a ales» written on /mod; wheel = «Alege campion / linie» wins with the winner's pick.
+        // Both were dropped here until 20 Dec 2026, so the OBS box never showed them.
+        queue: (t.queue ?? []).map((x: Json) => ({ id: Number(x.id), price: Number(x.price) || 0, title: String(x.title ?? ''), name: String(x.name ?? 'Anonim'), at: Date.parse(x.at), note: x.note == null ? null : String(x.note) })),
         pending: Number(t.pending) || 0,
+        wheel: (Array.isArray(t.wheel) ? t.wheel : []).map((x: Json) => ({ id: Number(x.id), title: String(x.title ?? ''), name: String(x.name ?? 'Anonim'), at: Date.parse(x.at), note: x.note == null ? null : String(x.note) })),
       } : null;
     }
     if (has('test')) {
