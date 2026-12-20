@@ -200,8 +200,10 @@ export function rafflePanel(el: HTMLElement, calm: boolean, sound: OverlaySound)
   }
   function showWinnerFoot() {
     if (!stage) return;
-    const others = stage.winners.slice(0, -1);
-    setHtml(foot, `<span class="dr-won">CÂȘTIGĂTOR</span><span class="dr-prize">${esc(stage.prize)}${stage.sponsor ? ` <span class="spon">· de la ${esc(stage.sponsor)}</span>` : ''}</span>${others.length ? `<span class="rf-prev">înainte: ${esc(others.join(' · '))}</span>` : ''}`);
+    // Only «CÂȘTIGĂTOR» (owner, 20 Dec 2026): the prize is already on top. Earlier winners of the same draw list
+    // stay («Trage încă un câștigător»); the code raffle starts a new list each time, so it has none.
+    const others = stage.rule === 'codes' ? [] : stage.winners.slice(0, -1);
+    setHtml(foot, `<span class="dr-won">CÂȘTIGĂTOR</span>${others.length ? `<span class="rf-prev">înainte: ${esc(others.join(' · '))}</span>` : ''}`);
   }
 
   // ---- State -------------------------------------------------------------------------------
