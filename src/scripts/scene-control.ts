@@ -267,7 +267,9 @@ function drawTasks() {
   const qk = JSON.stringify([queue.map((q) => [q.id, q.price, q.name, q.title, q.note ?? '']), pending, box.clientHeight]);
   if (qk === queueKey && !fresh.length && !noted.size) { tasksFirst = false; return; }
   queueKey = qk;
-  const item = (q: (typeof queue)[number]) => `<div class="scc-q${!tasksFirst && (fresh.includes(q) || noted.has(q.id)) ? ' new' : ''}"><b>${q.wheel ? 'Roată' : euro(q.price)}</b><span><i>${esc(q.name)}</i> · ${esc(q.title)}${q.note ? `<em>${esc(q.note)}</em>` : ''}</span></div>`;
+  // One line per request (owner, 20 Dec 2026: only two fitted, a third was hidden): the note («Ce a ales»)
+  // takes the title's place, since the price list above already says what each price is.
+  const item = (q: (typeof queue)[number]) => `<div class="scc-q${!tasksFirst && (fresh.includes(q) || noted.has(q.id)) ? ' new' : ''}"><b>${q.wheel ? 'Roată' : euro(q.price)}</b><span><i>${esc(q.name)}</i> · ${q.note ? `<em>${esc(q.note)}</em>` : esc(q.title)}</span></div>`;
   if (!queue.length) box.innerHTML = '<p class="scc-more">Nimic deocamdată.</p>';
   else {
     // As many whole requests as fit, then «+N în așteptare».
