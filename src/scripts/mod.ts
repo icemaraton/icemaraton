@@ -72,6 +72,7 @@ const errors: Record<string, string> = {
   bad_interval: 'Intervalul: între 0,5 și 24 de ore, «de la» cel mult cât «până la».',
   too_many_words: 'Cel mult 300 de cuvinte.',
   points_need_sponsor: 'Scrie la Oferit de al cui e punctul.',
+  points_no_raffle: 'Nu există tombolă zilnică pentru sponsorul ăsta. Scrie numele exact ca la tombolă.',
   bad_kind: 'Alege ce dă codul.',
   bad_clip: 'Linkul începe cu https://',
   timer_ended: 'Maratonul s-a încheiat.',
