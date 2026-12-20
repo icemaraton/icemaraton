@@ -18,6 +18,17 @@ const cond = "'Barlow Condensed', sans-serif";
   <div class="snow" aria-hidden="true"></div>
   <div class="snow-front" aria-hidden="true"></div>
 </div>
+<script is:inline>
+  // Snow, ticker and glints pause while this window isn't focused (a viewer gaming with the site on
+  // another screen): it ran at the screen's refresh rate and cost them frames (20 Dec 2026).
+  // Not inside a frame (the pitch pages embed the site), where the page rarely has focus.
+  if (window.top === window) {
+    const idle = (on) => document.documentElement.classList.toggle('fx-idle', on);
+    addEventListener('blur', () => idle(true));
+    addEventListener('focus', () => idle(false));
+    idle(!document.hasFocus());
+  }
+</script>
 
 <!-- TOAST -->
 <div class="toast" role="status" {...iff('toastOn')} data-style="border-color:toastBorder" style={`z-index: 20; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 14px; background: #0B1018; border: 2px solid ${v.toastBorder}; box-shadow: 8px 8px 0 #000000`}>

@@ -37,6 +37,7 @@ input, select, textarea { font: inherit; }
 @keyframes snowfall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(52px, 260px, 0); } }
 @keyframes snowfront { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100px, 400px, 0); } }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.fx-idle .snow, .fx-idle .snow-front, .fx-idle .marquee, .fx-idle .glint { animation-play-state: paused; }
 .marquee { display: flex; width: max-content; animation: marquee 50s linear infinite; }
 .ice-text { display: inline-block; padding-right: .06em; background: linear-gradient(180deg, #FFFFFF 18%, #CDF2FF 58%, var(--ice) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Clock digits in same-width boxes (monoDigits in src/lib/format.ts), so the seconds never shift sideways. */
