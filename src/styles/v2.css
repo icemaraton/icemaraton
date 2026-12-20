@@ -720,7 +720,6 @@ html.booting #page { visibility: hidden; }
 .rf-big strong { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 56px; line-height: 0.9; color: var(--ice); font-variant-numeric: tabular-nums; }
 .rf-card.main .rf-big strong { color: #E6C46A; }
 .rf-big span { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 18px; letter-spacing: 0.06em; text-transform: uppercase; color: #F2F5FA; }
-.rf-big em { flex-basis: 100%; font-style: normal; font-size: 14px; color: #AEB8C7; }
 .rf-big.zero strong, .rf-big.zero span { color: #4A5568; }
 .rf-big.won strong { font-size: 40px; color: #E6C46A; text-transform: uppercase; }
 .rf-note { margin: 6px 0 0; font-size: 14px; color: #E6C46A; }

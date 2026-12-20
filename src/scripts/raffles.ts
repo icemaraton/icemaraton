@@ -1,7 +1,7 @@
 // «Joacă» → Tombole, per viewer (owner, 16 Dec 2026: «for each individual, where they have entries and how many…
 // we hide others»). One card per raffle with its own list: prize, sponsor, state, the ways in, and totals
-// (people, chances; no names). A viewer logged in with Twitch sees their own chances on each card, split by
-// where they came from (channel points or Discord, wheel tickets, outside list, secret codes), and their share of the draw.
+// (people; no names; the chances total was taken off on 20 Dec 2026, owner). A viewer logged in with Twitch sees their own chances on each card, split by
+// where they came from (channel points or Discord, wheel tickets, outside list, secret codes).
 // Public totals: public.raffle_lists (cached 15 s, migrations 20270101180000/190000); own entries:
 // public.my_raffles(). Loads when «Joacă» or «Comunitatea» comes near the screen, then every 20 s while one is on
 // screen. Also fills the «Tombola Legendelor» line under Top viewers.
@@ -31,10 +31,6 @@ let timer: number | undefined;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const chances = (n: number) => (n === 1 ? 'șansă' : 'șanse');
-const pct = (a: number, b: number) => {
-  const p = (100 * a) / b;
-  return `${p >= 10 ? Math.round(p) : p.toFixed(p >= 1 ? 1 : 2).replace('.', ',')}%`;
-};
 
 /** The Supabase session token the page keeps in localStorage (the app's client refreshes it). */
 function token(): string | null {
@@ -109,11 +105,13 @@ function card(r: Raffle): string {
   const list = ways(r, m).map((w) => loggedIn
     ? `<li${w.n ? ' class="has"' : ''}>${name(w)}<b>${fmtInt(w.n)}</b></li>`
     : `<li>${name(w)}</li>`).join('');
+  // Each card shows only how many entered and the viewer's own chances (owner, 20 Dec 2026: the total of chances
+  // and the share of the draw were confusing).
   let me = '';
   if (loggedIn) {
     if (m?.won) me = '<p class="rf-big won"><strong>Ai câștigat</strong></p>';
     else if (total && m && !m.can) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span></p><p class="rf-note">Nu poți câștiga la tombola asta.</p>`;
-    else if (total) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span>${r.chances ? `<em>${pct(total, r.chances)} din tragere</em>` : ''}</p>`;
+    else if (total) me = `<p class="rf-big"><strong>${fmtInt(total)}</strong><span>${chances(total)}</span></p>`;
     else me = '<p class="rf-big zero"><strong>0</strong><span>șanse</span></p>';
   }
   const winners = !r.winners.length ? ''
@@ -126,7 +124,7 @@ function card(r: Raffle): string {
     ${me}
     ${list ? `<ul class="rf-ways${loggedIn ? '' : ' plain'}" aria-label="${loggedIn ? 'Șansele tale' : 'Cum intri'}">${list}</ul>` : ''}
     ${winners}
-    <p class="rf-tot"><span>${fmtInt(r.people)} ${r.people === 1 ? 'înscris' : 'înscriși'}</span><span>${fmtInt(r.chances)} ${chances(r.chances)} în total</span></p>
+    <p class="rf-tot"><span>${fmtInt(r.people)} ${r.people === 1 ? 'înscris' : 'înscriși'}</span></p>
   </article>`;
 }
 
