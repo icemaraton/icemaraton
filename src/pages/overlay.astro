@@ -361,7 +361,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
          TipeeeStream alert, as information only; static, no motion. */
       .ov-trolls { position: absolute; left: 6px; top: 6px; width: 258px; height: 258px; box-sizing: border-box; display: flex; flex-direction: column; padding: 10px 14px; background: rgba(6, 10, 16, .86); border-left: 2px solid var(--ice); }
       .tr-head { margin: 0 0 4px; font: 800 11px/1 'Barlow Condensed', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #8C97A8; }
-      .tr-list { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-rows: repeat(12, 1fr); }
+      .tr-list { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-rows: repeat(var(--n, 12), 1fr); }
       .tr-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .tr-list b { flex: none; width: 32px; font: italic 900 15px/1 'Barlow Condensed', sans-serif; color: var(--ice); font-variant-numeric: tabular-nums; }
       .tr-list span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 15px/1 'Barlow Condensed', sans-serif; color: #DCE3EC; }
@@ -746,7 +746,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       <div class="ov-spon" data-part="sponsors"><div class="ov-spon-in" data-spon></div></div>
       <div class="ov-trolls" data-part="trolls">
         <p class="tr-head">Alerte troll</p>
-        <ul class="tr-list">{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
+        <ul class="tr-list" style={`--n:${trollAlerts.length}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
       </div>
       <div class="ov-top" data-part="top">
         <div class="tp1"><p class="tp1-l">Top donator</p><div class="tp1-row"><p class="tp1-n" data-top="don"></p><p class="tp1-v" data-topv="don"></p></div></div>

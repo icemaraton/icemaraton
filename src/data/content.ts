@@ -89,7 +89,7 @@ export const rateChips: [string, string][] = [
  *  amounts. Information only: not on the OBS overlay, not in the «Donează și alegi» queue. */
 export const trollAlerts: [string, string][] = [
   ['1 €', 'You suk'], ['2 €', 'Dă-mi un pwp'], ['3 €', 'Jump scare'], ['4 €', 'Smoke troll'],
-  ['5 €', 'FLASH SCREEN + autofill 1 meci'], ['6 €', 'Mexicano'], ['10 €', 'Alege champ + Mexicano troll'],
+  ['6 €', 'Mexicano'], ['10 €', 'Alege champ + Mexicano troll'],
   ['20 €', 'Alegi cum îmi face ChatGPT coach'], ['25 €', 'Alege 3 campioni'], ['40 €', 'Alege 5x champ'],
   ['50 €', 'Bormașina Stresu țipă'], ['100 €', 'MEGA scream'],
 ];
