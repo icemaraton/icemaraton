@@ -274,14 +274,15 @@ export function derive(s: State, d: SiteData) {
   const res = s.result;
   const hasResult = res !== null && !spinning && !isOut;
   const isLose = res === d.losePrize;
-  // Wheel: everyone logged in, 2 hours in chat within a 6-hour period (Romania time) = 1 spin, kept until used.
+  // Wheel: everyone logged in, 2 hours in chat within a 6-hour period (Romania time) = 1 spin, kept until used;
+  // at most one waits: chat time counts toward the next one only after it is used.
   const NEED = WHEEL_NEED;
   const period = wheelPeriod(s.now);
   const watched = Math.min(NEED, Math.max(0, s.watchedNow));
   const spins = s.spins;
   const wheelLive = live;
   const flakesNote = !wheelLive ? 'Roata se deschide odată cu maratonul.'
-    : spins > 0 ? 'Rotirea ta te așteaptă.'
+    : spins > 0 ? 'Rotirea ta te așteaptă. Următoarea se strânge după ce învârți.'
     : s.spunNow ? `Următoarea rotire: 2 ore în chat de la ${period.ends}.`
     : NEED - watched > period.minutesLeft ? `Nu mai ajunge timpul. De la ${period.ends} începi din nou.`
     : `Încă ${count(NEED - watched, 'minut', 'minute')} în chat pentru o rotire.`;

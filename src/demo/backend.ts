@@ -1039,8 +1039,10 @@ export class DemoBackend {
       const key = wheelPeriod(Date.now()).key;
       if (s.viewer.period !== key) { s.viewer.period = key; s.viewer.watched = 0; }
       const before = s.viewer.watched;
+      // A spin waiting: chat time doesn't count until it is used (one at a time).
+      if ((s.viewer.saved ?? 0) > 0 && before < WHEEL_NEED) return;
       s.viewer.watched = Math.min(360, before + 30);
-      if (before < WHEEL_NEED && s.viewer.watched >= WHEEL_NEED) s.viewer.saved = (s.viewer.saved ?? 0) + 1;
+      if (before < WHEEL_NEED && s.viewer.watched >= WHEEL_NEED) s.viewer.saved = 1;
     });
   }
 
