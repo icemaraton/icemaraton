@@ -689,7 +689,7 @@ function healthHtml(h: any): string {
     : ['ok', 'Timp privit (chat)', `Numărat ${ago(wAge)}: ${h.watch?.chatters ?? 0} în chat.`]);
   // Twitch EventSub
   const eAge = age(h.twitch?.lastEvent ?? null);
-  rows.push(live && online && (eAge === null || eAge > 3600) ? ['warn', 'Subs și biți (Twitch)', `Nicio notificare ${ago(eAge)}.`]
+  rows.push(live && online && (eAge === null || eAge > 21600) ? ['warn', 'Subs și biți (Twitch)', `Nicio notificare ${ago(eAge)}.`]
     : ['ok', 'Subs și biți (Twitch)', `Ultima notificare: ${ago(eAge)}.`]);
   // Resubs nobody shared, read from the subscriber badge in chat
   const R = h.resubs;
@@ -991,7 +991,7 @@ function healthDots(): string {
   const tA = age(h.tipeee?.lastRun ?? null), wA = age(h.watch?.lastRun ?? null), eA = age(h.twitch?.lastEvent ?? null);
   const failed = (h.jobs ?? []).some((j: any) => j.status === 'failed');
   const dots: [string, string, string][] = [
-    [live && online && (eA === null || eA > 3600) ? 'warn' : 'ok', 'Subs și biți', short(eA)],
+    [live && online && (eA === null || eA > 21600) ? 'warn' : 'ok', 'Subs și biți', short(eA)],
     [!live || !online ? 'off' : wA === null || wA > 720 ? 'bad' : 'ok', 'Timp privit', live && online ? short(wA) : 'oprit'],
     [h.tipeee?.error || tA === null || tA > 90 ? 'bad' : (h.skipped ?? []).length ? 'warn' : 'ok', 'Donații', (h.skipped ?? []).length ? `${(h.skipped ?? []).length} în altă monedă` : short(tA)],
     [failed ? 'bad' : 'ok', 'Joburi', failed ? 'eroare' : 'OK'],
