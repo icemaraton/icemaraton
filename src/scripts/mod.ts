@@ -429,6 +429,8 @@ function ticketPick(raffle: string, i: number): string {
   const shut = cur && (cur.entries_closed_at || cur.ended_at) ? ' <span class="pill off">tombolă închisă: nu iese</span>' : '';
   return `<label class="opt opt-s">bilet la<select class="field" data-wheel="raffle" data-i="${i}" aria-label="Bilet la tombolă, felia ${i + 1}" style="width:auto;max-width:170px"><option value="">—</option>${opts}</select></label>${shut}`;
 }
+/** «Mai încearcă» is never a win: the database keeps it off too (migration 20270101540000). */
+const tryAgain = (p: { short_label: string; full_label: string }) => [p.short_label, p.full_label].some((l) => /^\s*mai\s+[îi]ncearc/i.test(l));
 const editWheel = () => { if (!S.wheelDraft) S.wheelDraft = wheelRows(); return S.wheelDraft; };
 /** Sponsor names for the suggestions list: the site's partners plus any already used. */
 const sponsorNames = () => [...new Set([...(S.sponsors.length ? S.sponsors.map((x: any) => x.name) : site.partners.map((p) => p.name)), ...((S.report?.sponsors ?? []).map((x: any) => x.sponsor))]
@@ -2232,7 +2234,7 @@ function render() {
         <input class="field" data-wheel="short_label" data-i="${i}" value="${esc(p.short_label)}" maxlength="16" placeholder="pe roată" aria-label="Pe roată, felia ${i + 1}" style="flex:0 1 130px;min-width:0">
         <input class="field" data-wheel="full_label" data-i="${i}" value="${esc(p.full_label)}" maxlength="80" placeholder="premiul" aria-label="Premiul, felia ${i + 1}" style="flex:1 1 200px;min-width:0">
         <input class="field" data-wheel="sponsor" data-i="${i}" value="${esc(p.sponsor)}" maxlength="60" placeholder="de la" autocomplete="off" aria-label="Sponsorul, felia ${i + 1}" style="flex:0 1 170px;min-width:0">
-        <label class="opt opt-s"><input type="checkbox" data-wheel="is_win" data-i="${i}" ${p.is_win ? 'checked' : ''}> câștig</label>
+        <label class="opt opt-s"><input type="checkbox" data-wheel="is_win" data-i="${i}" ${tryAgain(p) ? 'disabled' : p.is_win ? 'checked' : ''}> câștig</label>
         <label class="opt opt-s">șansa<input class="field" type="number" min="0" max="9999" data-wheel="weight" data-i="${i}" value="${esc(p.weight)}" style="width:80px"></label>
         ${ticketPick(p.raffle, i)}
         <span class="wh-move">
