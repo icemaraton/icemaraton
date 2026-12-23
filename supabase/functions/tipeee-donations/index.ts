@@ -34,6 +34,15 @@ const parseDate = (s?: string) => Date.parse((s ?? '').replace(/([+-]\d\d)(\d\d)
 // The list is in datas.items (the 2019 docs say "events").
 // deno-lint-ignore no-explicit-any
 const items = (d: any): TipeeeEvent[] => d?.datas?.items ?? d?.events ?? [];
+// The API key travels in the address, and a failed connection puts the address in its error: never log or throw it.
+const hideKey = (s: string) => s.replace(/(apiKey=)[^&\s"')]*/gi, '$1***');
+const get = async (url: string | URL) => {
+  try {
+    return await fetch(url);
+  } catch (e) {
+    throw new Error(hideKey(String(e)));
+  }
+};
 
 Deno.serve(async (req) => {
   const db = admin();
@@ -59,11 +68,11 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   if (body?.check) {
     const k = encodeURIComponent(apiKey.trim());
-    const r = await fetch(`https://api.tipeeestream.com/v1.0/events/forever.json?apiKey=${k}`);
+    const r = await get(`https://api.tipeeestream.com/v1.0/events/forever.json?apiKey=${k}`);
     const j = await r.json().catch(() => null);
     // The start filter: donations since 1 Nov, oldest first (dates and amounts only).
     const from = Date.parse('2026-11-01T00:00:00Z');
-    const t = await fetch(`${API}?apiKey=${k}&type[]=donation&start=${encodeURIComponent(tipeeeDate(from))}&sort=createdAt&order=asc&limit=5`);
+    const t = await get(`${API}?apiKey=${k}&type[]=donation&start=${encodeURIComponent(tipeeeDate(from))}&sort=createdAt&order=asc&limit=5`);
     const list = items(await t.json().catch(() => null));
     const probes = {
       status: t.status, count: list.length,
@@ -91,16 +100,16 @@ Deno.serve(async (req) => {
 
   let events: TipeeeEvent[] = [];
   try {
-    const r = await fetch(url);
+    const r = await get(url);
     if (!r.ok) {
       const err = `tipeee_${r.status} (${keySource})`;
-      console.error(err, (await r.text()).slice(0, 200));
+      console.error(err, hideKey(await r.text()).slice(0, 200));
       await mark(null, 0, err);
       return json({ error: err }, 502);
     }
     events = items(await r.json());
   } catch (e) {
-    console.error(e);
+    console.error('tipeee_unreachable', hideKey(String(e)));
     await mark(null, 0, 'tipeee_unreachable');
     return json({ error: 'tipeee_unreachable' }, 502);
   }
