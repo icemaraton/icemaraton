@@ -4,12 +4,32 @@
 //   2. Credit everyone in chat with 5 minutes of watch time. Subscribers earn
 //      double snowflakes, so their sub status is looked up in batches of 100.
 //      Only while the subathon is live and the stream is online.
+//   3. Ask Twitch which EventSub webhooks are on (subs, bits, live, chat, points) and save the
+//      missing ones for /mod's «Subs și biți» (migration 20270101550000).
 // Deployed with verify_jwt = false; the cron call is checked with the
 // x-cron-secret header (secret kept in Vault).
 
-import { admin, broadcasterToken, getConfig, helix, json, safeEqual } from '../_shared/twitch.ts';
+import { admin, appToken, broadcasterToken, getConfig, helix, json, safeEqual } from '../_shared/twitch.ts';
 
 const MINUTES = 5;
+// The webhooks twitch-auth creates that the marathon can't do without.
+const NEEDED = ['channel.subscribe', 'channel.subscription.message', 'channel.subscription.gift', 'channel.cheer',
+  'channel.chat.message', 'stream.online', 'stream.offline', 'channel.channel_points_custom_reward_redemption.add'];
+
+/** The NEEDED webhooks Twitch doesn't list as enabled for this streamer. */
+async function missingWebhooks(userId: string): Promise<string[]> {
+  const at = await appToken();
+  const on = new Set<string>();
+  let cursor = '';
+  do {
+    const r = await helix(`/eventsub/subscriptions?status=enabled${cursor ? `&after=${cursor}` : ''}`, at);
+    if (!r.ok) throw new Error(`eventsub_${r.status}`);
+    const j = await r.json();
+    for (const s of j.data ?? []) if (s.condition?.broadcaster_user_id === userId) on.add(s.type);
+    cursor = j.pagination?.cursor ?? '';
+  } while (cursor);
+  return NEEDED.filter((t) => !on.has(t));
+}
 
 Deno.serve(async (req) => {
   const db = admin();
@@ -30,6 +50,14 @@ Deno.serve(async (req) => {
     if (c) await db.rpc('save_stream_info', { p_title: c.title ?? null, p_game: c.game_name ?? null, p_viewers: s?.viewer_count ?? null, p_started_at: s?.started_at ?? null });
   } catch (e) {
     console.error('stream info', e);
+  }
+
+  // Twitch's side of the connection (a failure here never blocks the watch time; /mod says «neverificat» after 20 min).
+  try {
+    const { error } = await db.rpc('save_twitch_link', { p_missing: await missingWebhooks(t.user_id) });
+    if (error) throw error;
+  } catch (e) {
+    console.error('twitch link', e);
   }
 
   // 2. Watch time.

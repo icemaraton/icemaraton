@@ -668,9 +668,18 @@ app.addEventListener('focusout', () => { if (deferred) { deferred = false; setTi
 function demoHealth() {
   const now = new Date().toISOString();
   return { now, timer: { status: S.timer?.status, online: S.timer?.stream_online }, tipeee: { lastRun: now, lastCount: 0, error: null },
-    watch: { lastRun: now, chatters: 412 }, twitch: { lastEvent: now }, donation: { lastEvent: now },
+    watch: { lastRun: now, chatters: 412 }, twitch: { lastEvent: now, link: { checkedAt: now, missing: [] } }, donation: { lastEvent: now },
     jobs: ['icemaraton-minute', 'icemaraton-state', 'icemaraton-tipeee', 'icemaraton-watch-time'].map((job) => ({ job, status: 'succeeded', at: now, message: '' })),
     skipped: [], httpErrors: [], httpCalls: 120, resubs: { canRead: true, tracked: 186, lastSeen: now, found: 4 } };
+}
+/** Is Twitch still sending? watch-time asks it every 5 min (migration 20270101550000). A long time without a sub isn't an outage. */
+const LINK_NAME: Record<string, string> = { 'channel.subscribe': 'subs', 'channel.subscription.message': 'resubs', 'channel.subscription.gift': 'gift subs',
+  'channel.cheer': 'biți', 'channel.chat.message': 'chat', 'stream.online': 'stream pornit', 'stream.offline': 'stream oprit',
+  'channel.channel_points_custom_reward_redemption.add': 'puncte de canal' };
+function twitchLink(h: any): { off: string[]; stale: boolean } {
+  const l = h?.twitch?.link;
+  const stale = !l?.checkedAt || Date.parse(h.now) - Date.parse(l.checkedAt) > 20 * 60_000;
+  return { off: stale ? [] : (l.missing ?? []).map((t: string) => LINK_NAME[t] ?? t), stale };
 }
 function healthHtml(h: any): string {
   if (!h) return '<p class="muted">Stare indisponibilă.</p>';
@@ -691,8 +700,10 @@ function healthHtml(h: any): string {
     : ['ok', 'Timp privit (chat)', `Numărat ${ago(wAge)}: ${h.watch?.chatters ?? 0} în chat.`]);
   // Twitch EventSub
   const eAge = age(h.twitch?.lastEvent ?? null);
-  rows.push(live && online && (eAge === null || eAge > 21600) ? ['warn', 'Subs și biți (Twitch)', `Nicio notificare ${ago(eAge)}.`]
-    : ['ok', 'Subs și biți (Twitch)', `Ultima notificare: ${ago(eAge)}.`]);
+  const link = twitchLink(h);
+  rows.push(link.off.length ? ['bad', 'Subs și biți (Twitch)', `Oprite: ${link.off.join(', ')}. Streamerul reconectează contul.`]
+    : link.stale ? ['warn', 'Subs și biți (Twitch)', 'Conexiune neverificată.']
+    : ['ok', 'Subs și biți (Twitch)', `Conectat. Ultimul eveniment: ${ago(eAge)}.`]);
   // Resubs nobody shared, read from the subscriber badge in chat
   const R = h.resubs;
   if (R) rows.push(!R.canRead ? ['warn', 'Resubs din chat', 'Streamerul reconectează contul.']
@@ -990,10 +1001,10 @@ function healthDots(): string {
   const age = (iso: string | null) => (iso ? Math.max(0, Math.round((now - Date.parse(iso)) / 1000)) : null);
   const short = (sec: number | null) => sec === null ? '—' : sec < 90 ? `${sec} s` : sec < 5400 ? `${Math.round(sec / 60)} min` : `${Math.round(sec / 3600)} h`;
   const live = h.timer?.status === 'live', online = !!h.timer?.online;
-  const tA = age(h.tipeee?.lastRun ?? null), wA = age(h.watch?.lastRun ?? null), eA = age(h.twitch?.lastEvent ?? null);
-  const failed = (h.jobs ?? []).some((j: any) => j.status === 'failed');
+  const tA = age(h.tipeee?.lastRun ?? null), wA = age(h.watch?.lastRun ?? null);
+  const failed = (h.jobs ?? []).some((j: any) => j.status === 'failed'), link = twitchLink(h);
   const dots: [string, string, string][] = [
-    [live && online && (eA === null || eA > 21600) ? 'warn' : 'ok', 'Subs și biți', short(eA)],
+    [link.off.length ? 'bad' : link.stale ? 'warn' : 'ok', 'Subs și biți', link.off.length ? 'oprite' : link.stale ? 'neverificat' : 'OK'],
     [!live || !online ? 'off' : wA === null || wA > 720 ? 'bad' : 'ok', 'Timp privit', live && online ? short(wA) : 'oprit'],
     [h.tipeee?.error || tA === null || tA > 90 ? 'bad' : (h.skipped ?? []).length ? 'warn' : 'ok', 'Donații', (h.skipped ?? []).length ? `${(h.skipped ?? []).length} în altă monedă` : short(tA)],
     [failed ? 'bad' : 'ok', 'Joburi', failed ? 'eroare' : 'OK'],
