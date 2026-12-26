@@ -1860,7 +1860,7 @@ export class DemoBackend {
 
 const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: s.timer.startsAt ?? 0 };
 
-/** The owner's first list (24 Nov 2026); /mod can change it. */
+/** The owner's list (26 Dec 2026); /mod can change it. */
 function demoTasksMenu(s: DemoState) {
-  return s.tasksMenu ?? [{ price: 5, title: 'Alege linia' }, { price: 10, title: 'Alege un campion' }, { price: 25, title: 'Alege 3 campioni' }, { price: 50, title: 'Joacă cu o mână' }];
+  return s.tasksMenu ?? [{ price: 10, title: 'Alege un campion' }, { price: 20, title: 'Alegi cum îmi face ChatGPT coach' }, { price: 25, title: 'Alege 3 campioni' }, { price: 40, title: 'Alege 5 campioni' }, { price: 100, title: 'Alegi 15 campioni' }];
 }

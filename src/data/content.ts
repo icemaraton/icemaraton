@@ -95,8 +95,9 @@ export const trollAlerts: [string, string][] = [
 ];
 
 /** The one that stands out above the «Alerte troll» list, site and OBS piece (owner, 26 Dec 2026).
+ *  `price`: the same bar on «Donează și alegi» («Camera de control»), for the task at that amount.
  *  No shop words («Super ofertă» was «too much of a sellout»). */
-export const trollHot = { tag: 'Legendar', amount: '100 €', text: 'Alegi 15 campioni' };
+export const trollHot = { tag: 'Legendar', price: 100, amount: '100 €', text: 'Alegi 15 campioni' };
 
 /** «Cât adaugi tu?»: what each choice adds (seconds) and a light equivalent (approved in the mockup). */
 export const calcOptions: { label: string; seconds: number; fun: string }[] = [

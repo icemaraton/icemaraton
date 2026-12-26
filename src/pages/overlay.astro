@@ -639,6 +639,11 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .scc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border-bottom: 1px solid #13202C; font-size: 21px; }
       .scc-row span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
       .scc-row b { flex: none; font: italic 800 24px 'Barlow Condensed', sans-serif; color: var(--ice); }
+      .scc-hot { --prism: #EAF7FF, #7CCBF5, #8E8FD8, #C795C4, #DEC5A0, #A9D8DC, #EAF7FF; position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; margin: 4px -8px 3px; padding: 6px 8px 7px; color: #fff; font: italic 900 25px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+      .scc-hot em { flex: none; padding: 5px 10px 5px 9px; background: linear-gradient(100deg, var(--prism)); color: #050608; font-size: 15px; letter-spacing: .08em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+      .scc-hot span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .scc-hot b { flex: none; padding-right: 3px; font-size: 31px; font-weight: 900; font-variant-numeric: tabular-nums; background: linear-gradient(100deg, #FFFFFF 10%, #BFE6FB 45%, #C3BDEE 75%, #E2C6DC); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      body.calm .scc-hot .tr-edge::before { animation: none; }
       .scc-qhead { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 0; }
       [data-pending].on { color: var(--ice); } [data-pending] { color: #F2F5FA; }
       .scc-queue { flex: 1; min-height: 0; overflow: hidden; }

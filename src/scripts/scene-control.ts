@@ -12,6 +12,7 @@
 // ?calm=1 (or reduced motion): no snow, no slides. ?frame=1: outlines the holes, for placing the
 // sources. ?demo: sample data (window.__sc.sub() / bits() / gift(n) / donate(n) to try reactions).
 
+import { trollHot } from '../data/content';
 import { emptyData } from '../data/sample';
 import type { SiteData, Sponsor, TickerItem } from '../data/types';
 import { visibleSponsors } from '../lib/sponsorViews';
@@ -247,7 +248,10 @@ function drawTasks() {
   if (mk !== menuKey) {
     menuKey = mk;
     $('[data-menu]').innerHTML = menu.length
-      ? menu.map((m) => `<div class="scc-row" data-price="${m.price}"><span>${esc(m.title)}</span><b>${euro(m.price)}</b></div>`).join('')
+      // The «Legendar» task first, in the same foil bar as on «Alerte troll» (owner, 26 Dec 2026).
+      ? [...menu].sort((a, b) => Number(b.price === trollHot.price) - Number(a.price === trollHot.price)).map((m) => m.price === trollHot.price
+        ? `<div class="scc-hot" data-price="${m.price}"><i class="tr-edge" aria-hidden="true"></i><em>${esc(trollHot.tag)}</em><span>${esc(m.title)}</span><b>${euro(m.price)}</b></div>`
+        : `<div class="scc-row" data-price="${m.price}"><span>${esc(m.title)}</span><b>${euro(m.price)}</b></div>`).join('')
       : '<p class="scc-more">Lista se completează pe /mod.</p>';
   }
   // «Testează pe stream»: a sample request on top for a few seconds (never stored).
