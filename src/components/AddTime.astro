@@ -4,7 +4,7 @@
 import { v, iff } from '../lib/ssr';
 import { views } from '../lib/views';
 import { site } from '../data/site';
-import { rateChips, trollAlerts } from '../data/content';
+import { rateChips, trollAlerts, trollHot } from '../data/content';
 const cond = "'Barlow Condensed', sans-serif";
 const hasDonate = !!site.links.donate && site.links.donate !== '#';
 ---
@@ -19,6 +19,7 @@ const hasDonate = !!site.links.donate && site.links.donate !== '#';
       <p class="at-note">Resub fără share? Se numără când scrii în chat.</p>
       <h3 class="at-sub">Alerte troll</h3>
       <p class="at-lead">Donezi suma, alerta pornește pe stream.</p>
+      <p class="troll-hot"><em>{trollHot.tag}</em><b>{trollHot.amount}</b><span>{trollHot.text}</span></p>
       <ul class="trolls" role="list">
         {trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}
       </ul>

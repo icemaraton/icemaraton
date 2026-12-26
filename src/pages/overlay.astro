@@ -25,7 +25,7 @@
 //
 // Parameters combine: …/overlay/?pos=tl&scale=0.9&show=timer,events
 import AssetRetry from '../components/AssetRetry.astro';
-import { trollAlerts } from '../data/content';
+import { trollAlerts, trollHot } from '../data/content';
 import '../styles/fonts.css';
 import { getImage } from 'astro:assets';
 import emote from '../../assets/emote.png';
@@ -358,15 +358,25 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .tp1-n.empty { color: #5F6E82; }
       .tp1-v { flex: none; font: italic 800 26px/1.05 'Barlow Condensed', sans-serif; color: var(--ice); }
       /* «Alerte troll» piece (?part=trolls, owner 19 Dec 2026): the donation amounts that play a
-         TipeeeStream alert, as information only; static, no motion. */
-      .ov-trolls { position: absolute; left: 6px; top: 6px; width: 258px; height: 258px; box-sizing: border-box; display: flex; flex-direction: column; padding: 10px 14px; background: rgba(6, 10, 16, .86); border-left: 2px solid var(--ice); }
-      .tr-note { margin: 0 0 7px; padding: 0 0 7px; border-bottom: 1px solid #1F2A3A; font: 700 14px/1.15 'Barlow Condensed', sans-serif; color: #fff; text-wrap: balance; }
+         TipeeeStream alert, as information only; static but for the deal on top (owner, 26 Dec 2026). */
+      .ov-trolls { position: absolute; left: 6px; top: 6px; width: 258px; height: 258px; box-sizing: border-box; display: flex; flex-direction: column; padding: 9px 14px 8px; background: rgba(6, 10, 16, .86); border-left: 2px solid var(--ice); }
+      .tr-note { margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid #1F2A3A; font: 700 14px/1.15 'Barlow Condensed', sans-serif; color: #fff; text-wrap: balance; }
       .tr-note b { font-weight: 800; color: var(--ice); white-space: nowrap; }
       .tr-head { margin: 0 0 4px; font: 800 11px/1 'Barlow Condensed', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #8C97A8; }
-      .tr-list { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-rows: repeat(var(--n, 12), 1fr); }
+      .tr-hot { --prism: #EAF7FF, #7CCBF5, #8E8FD8, #C795C4, #DEC5A0, #A9D8DC, #EAF7FF; position: relative; isolation: isolate; flex: none; display: flex; align-items: center; gap: 8px; margin: 0 -8px 5px; padding: 5px 9px 6px; color: #fff; font: italic 900 20px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; white-space: nowrap; animation: trPop 9s ease-in-out infinite; }
+      .tr-edge { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
+      .tr-edge::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 200%; background: linear-gradient(90deg, var(--prism)) 0 0 / 50% 100%; animation: trPrism 16s steps(320) infinite; }
+      .tr-edge::after { content: ''; position: absolute; inset: 1px; background: linear-gradient(105deg, rgba(124,203,245,.13), rgba(142,143,216,.10) 35%, rgba(199,149,196,.10) 60%, rgba(222,197,160,.07) 80%, transparent), #080B12; }
+      .tr-hot em { position: absolute; right: -4px; top: -9px; padding: 3px 8px; background: linear-gradient(100deg, var(--prism)); color: #050608; font-size: 12px; letter-spacing: .08em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+      .tr-hot b { padding-right: 2px; font-size: 27px; font-weight: 900; font-variant-numeric: tabular-nums; background: linear-gradient(100deg, #FFFFFF 10%, #BFE6FB 45%, #C3BDEE 75%, #E2C6DC); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      @keyframes trPrism { to { transform: translateX(-50%); } }
+      @keyframes trPop { 0%, 88%, 100% { transform: none; } 92% { transform: scale(1.05); } 96% { transform: scale(.99); } }
+      @media (prefers-reduced-motion: reduce) { .tr-hot, .tr-edge::before { animation: none; } }
+      .tr-list { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--n, 9), 1fr); }
+      .tr-list li:nth-child(n + 5) { grid-column: 1 / -1; }   /* the first four are short: two on a row */
       .tr-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .tr-list b { flex: none; width: 32px; font: italic 900 14px/1.15 'Barlow Condensed', sans-serif; color: var(--ice); font-variant-numeric: tabular-nums; }
-      .tr-list span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 14px/1.15 'Barlow Condensed', sans-serif; color: #DCE3EC; }
+      .tr-list b { flex: none; width: 32px; font: italic 900 14px/1.1 'Barlow Condensed', sans-serif; color: var(--ice); font-variant-numeric: tabular-nums; }
+      .tr-list span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 14px/1.1 'Barlow Condensed', sans-serif; color: #DCE3EC; }
       .ov-promo strong { color: #F2F5FA; letter-spacing: .06em; }
       .ov-promo { max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
       .ov-code { position: absolute; left: 24px; bottom: 170px; width: 400px; padding: 14px 18px; background: rgba(5,6,8,.94); border: 1px solid #2A3445; opacity: 0; transition: opacity .6s; }
@@ -749,7 +759,8 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       <div class="ov-trolls" data-part="trolls">
         <p class="tr-note">Nu uitați: fiecare 1 € donat sau subscribe adaugă <b>6 minute</b> pe cronometru.</p>
         <p class="tr-head">Alerte troll</p>
-        <ul class="tr-list" style={`--n:${trollAlerts.length}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
+        <p class="tr-hot"><i class="tr-edge" aria-hidden="true"></i><em>{trollHot.tag}</em><b>{trollHot.amount}</b><span>{trollHot.text}</span></p>
+        <ul class="tr-list" style={`--n:${trollAlerts.length - 2}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
       </div>
       <div class="ov-top" data-part="top">
         <div class="tp1"><p class="tp1-l">Top donator</p><div class="tp1-row"><p class="tp1-n" data-top="don"></p><p class="tp1-v" data-topv="don"></p></div></div>

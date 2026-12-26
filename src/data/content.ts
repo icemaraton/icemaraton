@@ -94,6 +94,10 @@ export const trollAlerts: [string, string][] = [
   ['50 €', 'Bormașina Stresu țipă'], ['100 €', 'MEGA scream'],
 ];
 
+/** The one that stands out above the «Alerte troll» list, site and OBS piece (owner, 26 Dec 2026).
+ *  No shop words («Super ofertă» was «too much of a sellout»). */
+export const trollHot = { tag: 'Legendar', amount: '100 €', text: 'Alegi 15 campioni' };
+
 /** «Cât adaugi tu?»: what each choice adds (seconds) and a light equivalent (approved in the mockup). */
 export const calcOptions: { label: string; seconds: number; fun: string }[] = [
   { label: '5 €', seconds: 1800, fun: 'cam un meci ranked' },
