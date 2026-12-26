@@ -95,6 +95,8 @@ export interface DemoState {
   rehearsal?: import('../data/types').Rehearsal | null;
   /** «Donează și alegi»: the price list and the requests (same rules as public.donation_tasks / _queue). */
   tasksMenu?: { price: number; title: string }[];
+  /** «Obiectivul zilei» (same rules as private.day_goal). */
+  dayGoal?: { target: number; reward: string; amount: number; since: number };
   taskQueue?: { id: number; price: number; title: string; name: string; at: number; done: boolean; note?: string | null }[];
   /** «Camera de control» background photo (a small data URL in the demo). */
   sceneBg?: string | null;
@@ -467,6 +469,8 @@ export class DemoBackend {
       s.stats.raised += kind === 'donation' ? quantity : 0;
       const e: DemoEvent = { id: ++s.seq, kind, tier, quantity, currency, seconds_added: seconds, doubled, user_login: user, user_name: user ?? 'Anonim', at: now };
       s.events = [e, ...s.events].slice(0, 60);
+      // «Obiectivul zilei»: not while the clock is frozen.
+      if (kind === 'donation' && t.status === 'live' && !(t.pausedUntil && t.pausedUntil > now)) s.dayGoal = { ...demoDayGoal(s), amount: demoDayGoal(s).amount + quantity };
       // «Donează și alegi»: a donation of exactly a listed amount, while live, becomes a request.
       const task = kind === 'donation' && t.status === 'live' ? demoTasksMenu(s).find((m) => m.price === quantity) : undefined;
       if (task) s.taskQueue = [...(s.taskQueue ?? []), { id: e.id, price: task.price, title: task.title, name: user ?? 'Anonim', at: now, done: false }];
@@ -1275,6 +1279,7 @@ export class DemoBackend {
       smallDonation: s.smallDonation ?? 10,
       rehearsal: s.rehearsal ?? null,
       scene: { bg: s.sceneBg ?? null },
+      dayGoal: demoDayGoal(s),
       tasks: { menu: demoTasksMenu(s), queue: (s.taskQueue ?? []).filter((q) => !q.done).slice(0, 40).map(({ done: _d, ...q }) => q), pending: (s.taskQueue ?? []).filter((q) => !q.done).length,
         wheel: s.spins.filter((x) => !x.fulfilled && won(s, x).isWin && pickKind(won(s, x).win)).slice(0, 20).map((x) => ({ id: x.id, title: won(s, x).win, name: x.user, at: x.at, note: x.pick ?? null })) },
       sponsors: this.publicSponsors(s),
@@ -1753,6 +1758,12 @@ export class DemoBackend {
         if (new Set(items.map((x) => x.price)).size !== items.length) fail('duplicate_price');
         s.tasksMenu = items;
       });
+      case 'mod_day_goal_set': return this.mutate((s) => {
+        const target = Number(a.p_target), reward = String(a.p_reward ?? '').replace(/\s+/g, ' ').trim();
+        if (!(target > 0 && target <= 100000) || !reward || reward.length > 40) fail('bad_day_goal');
+        s.dayGoal = { ...demoDayGoal(s), target, reward };
+      });
+      case 'mod_day_goal_reset': return this.mutate((s) => { s.dayGoal = { ...demoDayGoal(s), amount: 0, since: Date.now() }; });
       case 'mod_task_note': return this.mutate((s) => {
         const q = (s.taskQueue ?? []).find((x) => x.id === Number(a.p_id));
         if (!q) fail('no_task');
@@ -1846,6 +1857,8 @@ export class DemoBackend {
     }
   }
 }
+
+const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: s.timer.startsAt ?? 0 };
 
 /** The owner's first list (24 Nov 2026); /mod can change it. */
 function demoTasksMenu(s: DemoState) {

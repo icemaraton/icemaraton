@@ -107,6 +107,9 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       .mbar .sep { width: 1px; height: 32px; background: #1C2230; }
       .mbar .grow { flex: 1 1 auto; }
       .skew { transform: skewX(-12deg); }
+      .day-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 8px; }
+      .day-now strong { font: italic 900 40px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+      .day-bar { height: 10px; margin-bottom: 14px; background: #1A2230; } .day-bar span { display: block; height: 100%; background: linear-gradient(90deg, #1E6BFF, #3FD0FF); }
       .bar-clock { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-style: italic; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
       .chip { padding: 3px 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: .05em; white-space: nowrap; }
       .chip.run { border: 1px solid var(--ice); color: #8FE4FF; }

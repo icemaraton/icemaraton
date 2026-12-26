@@ -92,6 +92,7 @@ function draw() {
   drawTimer(v, view);
   drawSponsorPiece();
   drawTop();
+  drawDay(view, v.isFrozen);
   // Next milestone
   setText($('[data-mtag]'), v.allGoalsDone ? 'TOATE MILESTONE-URILE' : 'URMĂTORUL MILESTONE');
   setText($('[data-mleft]'), v.nextLeft.toUpperCase());
@@ -629,6 +630,34 @@ function drawTop() {
     }
     setText(topEl.querySelector<HTMLElement>(`[data-topv="${k}"]`), c?.val ?? '');
   }
+}
+
+// ---- «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026) ------------------------------------
+// Euros donated since the last «Resetează» on /mod; the server doesn't count donations while the clock is
+// frozen, and the piece says so. Reaching it only changes the look: the streamer freezes by hand.
+const dayEl = show.has('day') ? $('.ov-day') : null;
+const euro = (n: number) => `${Number.isInteger(n) ? fmtInt(n) : n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+let dayWas: boolean | null = null;
+function drawDay(view: SiteData, isFrozen: boolean) {
+  if (!dayEl) return;
+  const g = view.dayGoal;
+  dayEl.style.visibility = g ? '' : 'hidden';   // nothing until the first answer
+  if (!g) return;
+  // Demo only: &state=reached shows the finished look.
+  const amount = params.has('demo') && params.get('state') === 'reached' ? g.target + 12 : g.amount;
+  const done = amount >= g.target;
+  dayEl.dataset.state = done ? 'done' : 'run';
+  dayEl.toggleAttribute('data-paused', isFrozen);
+  setText($('[data-dhead]'), done ? 'Obiectiv atins' : 'Obiectivul zilei');
+  setText($('[data-dleft]'), isFrozen ? 'Pauză · înghețat' : done ? '' : `Mai sunt ${euro(g.target - amount)}`);
+  setText($('[data-damt]'), euro(amount));
+  setText($('[data-dof]'), `din ${euro(g.target)}`);
+  $('[data-dbar]').style.width = `${Math.min(100, (amount / g.target) * 100)}%`;
+  const html = done ? esc(g.reward) : `<b>${esc(euro(g.target))}</b> = ${esc(g.reward)}`;
+  const txt = $('[data-dtxt]');
+  if (txt.dataset.h !== html) { txt.dataset.h = html; txt.innerHTML = html; txt.style.fontSize = txt.textContent!.length > 38 ? '16px' : ''; }
+  if (done && dayWas === false) restart(dayEl, 'hit');
+  dayWas = done;
 }
 
 // ---- Quiet partner line every few minutes -------------------------------------------

@@ -142,6 +142,8 @@ export interface SiteData {
   testMode?: { until: number; by: string | null } | null;
   /** «Donează și alegi» (scene «Camera de control»): the price list and the requests waiting. */
   tasks?: DonationTasks | null;
+  /** «Obiectivul zilei» (OBS piece ?part=day). */
+  dayGoal?: DayGoal | null;
   /** «Camera de control»: the background photo uploaded on /mod (null = none, the scene stays transparent). */
   scene?: { bg: string | null } | null;
   /** null = not set up on /mod yet: the site keeps the list from src/data/site.ts. */
@@ -157,6 +159,10 @@ export interface SiteData {
   /** How many people hold each badge (for the tooltips); null = not known yet. */
   badgeCounts: Record<string, number> | null;
 }
+
+/** «Obiectivul zilei» (owner, 26 Dec 2026): euros donated since the last «Resetează» on /mod; donations made
+ *  while the clock is frozen don't count. Reaching it does nothing by itself: the streamer freezes by hand. */
+export interface DayGoal { target: number; reward: string; amount: number; since: number }
 
 /** A fixed-price request: one donation of exactly `price` € = this task, with the donor's name. */
 export interface DonationTasks {

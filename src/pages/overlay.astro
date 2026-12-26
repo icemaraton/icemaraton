@@ -7,7 +7,7 @@
 //       Iceman's bubble top right, moments in the middle, a quiet partner line
 //   ?show=timer,goal,bubble,moments,vote,promo,code   which parts (default: all)
 //   ?part=timer                                   ONE piece per OBS source, at the source's top-left
-//       (timer, goal, bubble, vote, code, promo, sponsors, top, trolls, draw): Iceman composes
+//       (timer, goal, day, bubble, vote, code, promo, sponsors, top, trolls, draw): Iceman composes
 //       each scene himself. Sizes to use are listed on /mod → SETĂRI → Overlay OBS.
 //   ?frame=1                                      outline + always visible, for placing a piece
 //   ?calm=1                                       less motion: no snow, no jumps, moments just appear
@@ -342,6 +342,27 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-promo { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 4px 12px; background: rgba(5,6,8,.8); font-size: 14px; color: #AEB8C7; opacity: 0; transition: opacity .8s; }
       .ov-promo.show { opacity: 1; }
       /* «Sponsorii» piece (?part=sponsors, owner 14 Dec 2026): one box, the Sponsori one at a time, fading. */
+      /* «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026): euros donated since the last reset on /mod;
+         frozen = paused and pale; reached = ice, with what the streamer does. */
+      .ov-day { position: absolute; left: 8px; top: 8px; width: 414px; height: 154px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 18px 13px; background: #08101A; border: 2px solid #1C2A3A; font-family: 'Barlow Condensed', sans-serif; transition: border-color .8s; }
+      .ov-day p { margin: 0; }
+      .dy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: italic 800 16px/1 'Barlow Condensed', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #8FA3BC; }
+      .dy-head b { font-weight: 800; letter-spacing: .06em; color: #F2F5FA; }
+      .dy-row { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+      .dy-amt { font: italic 900 50px/.9 'Barlow Condensed', sans-serif; color: #fff; }
+      .dy-of { font: italic 800 28px/1 'Barlow Condensed', sans-serif; color: #8FA3BC; }
+      .dy-bar { height: 10px; background: #1A2230; overflow: hidden; }
+      .dy-bar span { display: block; height: 100%; background: linear-gradient(90deg, #1E6BFF, var(--ice)); transition: width 1s ease; }
+      .dy-txt { font: italic 800 20px/1.05 'Barlow Condensed', sans-serif; color: #F2F5FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dy-txt b { font-weight: 900; color: var(--ice); }
+      .ov-day[data-state="done"] { border-color: var(--ice); }
+      .ov-day[data-state="done"] .dy-head { color: var(--ice); }
+      .ov-day[data-state="done"] .dy-txt { color: var(--ice); }
+      .ov-day[data-paused] .dy-amt, .ov-day[data-paused] .dy-txt { color: #C5D3E2; }
+      .ov-day[data-paused] .dy-bar span { background: #9FB6CC; }
+      .ov-day.hit { animation: dyHit 1.6s ease-out; }
+      @keyframes dyHit { 0% { box-shadow: 0 0 0 0 rgba(63, 208, 255, .9); } 100% { box-shadow: 0 0 0 26px rgba(63, 208, 255, 0); } }
+      body.calm .ov-day.hit { animation: none; } body.calm .dy-bar span { transition: none; }
       .ov-spon { position: absolute; left: 8px; top: 8px; width: 524px; height: 184px; box-sizing: border-box; background: #08101A; border: 2px solid #1C2A3A; }
       .ov-spon-in { width: 100%; height: 100%; display: grid; place-items: center; }
       .ov-spon-in img { display: block; max-width: 76%; max-height: 56%; object-fit: contain; }
@@ -761,6 +782,12 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
         <p class="tr-head">Alerte troll</p>
         <p class="tr-hot"><i class="tr-edge" aria-hidden="true"></i><em>{trollHot.tag}</em><b>{trollHot.amount}</b><span>{trollHot.text}</span></p>
         <ul class="tr-list" style={`--n:${trollAlerts.length - 2}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
+      </div>
+      <div class="ov-day" data-part="day" data-state="run">
+        <p class="dy-head"><span data-dhead>Obiectivul zilei</span><b data-dleft></b></p>
+        <p class="dy-row"><span class="dy-amt" data-damt></span><span class="dy-of" data-dof></span></p>
+        <div class="dy-bar"><span data-dbar style="width:0"></span></div>
+        <p class="dy-txt" data-dtxt></p>
       </div>
       <div class="ov-top" data-part="top">
         <div class="tp1"><p class="tp1-l">Top donator</p><div class="tp1-row"><p class="tp1-n" data-top="don"></p><p class="tp1-v" data-topv="don"></p></div></div>

@@ -326,6 +326,10 @@ export class Live {
         wheel: (Array.isArray(t.wheel) ? t.wheel : []).map((x: Json) => ({ id: Number(x.id), title: String(x.title ?? ''), name: String(x.name ?? 'Anonim'), at: Date.parse(x.at), note: x.note == null ? null : String(x.note) })),
       } : null;
     }
+    if (has('daygoal')) {
+      const g = P.daygoal;
+      patch.dayGoal = g ? { target: Number(g.target) || 0, reward: String(g.reward ?? ''), amount: Number(g.amount) || 0, since: ms(g.since) ?? 0 } : null;
+    }
     if (has('test')) {
       patch.testMode = P.test?.on && P.test.until ? { until: ms(P.test.until)!, by: P.test.by ?? null } : null;
     }

@@ -119,6 +119,7 @@ const errors: Record<string, string> = {
   test_running: 'Un test merge deja.',
   demo_test: 'Nu merge în demo.',
   bad_tasks: 'Max. 8 sarcini, sumă până la 10.000 €, text până la 60.',
+  bad_day_goal: 'Suma: 1–100.000 €. Textul: 1–40 de caractere.',
   duplicate_price: 'Două sarcini au aceeași sumă.',
   no_task: 'Deja bifată.',
   note_too_long: 'Maxim 60 de caractere.',
@@ -372,6 +373,8 @@ let S: {
   test: { on: boolean; until: string; startedAt: string; hardUntil: string | null; by: string | null; streamForced: boolean } | null;
   /** «Donează și alegi» (public_state part 'tasks'). */
   tasks: import('../data/types').DonationTasks | null;
+  /** «Obiectivul zilei» (public_state part 'daygoal'). */
+  day: import('../data/types').DayGoal | null;
   tasksDraft: string | null;
   /** «Camera de control»: the background photo (public_state part 'scene'). */
   sceneBg: string | null;
@@ -382,7 +385,7 @@ let S: {
   rSwap: number | null;
   /** The level picked for a round opened by hand (null = the auto round's level). */
   voteLevel: string | null;
-} = { rSwap: null, voteLevel: null, test: null, tasks: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, autoCode: null, overlayKey: null, report: null };
+} = { rSwap: null, voteLevel: null, test: null, tasks: null, day: null, tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, autoCode: null, overlayKey: null, report: null };
 /** Bingo phase (as private.bingo_phase): moderators open and close it; no ticks until the close (owner, 24 Nov). */
 const bingoPhase = (): 'soon' | 'open' | 'closed' => {
   const B = S.bingo;
@@ -482,7 +485,7 @@ async function load() {
     S.auto = demoApi.rpc('mod_autopilot', {});
     S.sponsors = (demoApi.rpc('mod_sponsors', {}) as any[]) ?? [];
     const site = demoApi.toSiteData();
-    S.now = site.now; S.test = null; S.tasks = site.tasks ?? null; S.sceneBg = site.scene?.bg ?? null;
+    S.now = site.now; S.test = null; S.tasks = site.tasks ?? null; S.day = site.dayGoal ?? null; S.sceneBg = site.scene?.bg ?? null;
     S.lines = site.lines; S.smallDonation = site.smallDonation;
     S.chat = demoApi.rpc('mod_chat_status', {}) as typeof S.chat;
     if (draftStale()) autoDraft();
@@ -540,6 +543,7 @@ async function load() {
   S.now = ps.now ?? null; S.test = ps.test?.on ? ps.test : null;
   S.sceneBg = ps.scene?.bg ?? null;
   S.tasks = ps.tasks ? { menu: (ps.tasks.menu ?? []).map((m: any) => ({ price: Number(m.price), title: String(m.title) })), queue: (ps.tasks.queue ?? []).map((q: any) => ({ id: Number(q.id), price: Number(q.price), title: String(q.title), name: String(q.name), at: Date.parse(q.at), note: q.note == null ? null : String(q.note) })), pending: Number(ps.tasks.pending) || 0 } : null;
+  S.day = ps.daygoal ? { target: Number(ps.daygoal.target) || 0, reward: String(ps.daygoal.reward ?? ''), amount: Number(ps.daygoal.amount) || 0, since: Date.parse(ps.daygoal.since) || 0 } : null;
   S.lines = ps.lines?.groups ?? {}; S.smallDonation = Number(ps.lines?.smallDonation) || 10;
   S.chat = (chat.data as typeof S.chat) ?? null;
   S.wheel = (wheel.data ?? []) as typeof S.wheel;
@@ -824,7 +828,7 @@ const GROUPS: { id: string; name: string; title: string; lead: string; items: [s
   { id: 'acum', name: 'ACUM', title: 'Acum', lead: '',
     items: [['rapid', 'Stream acum'], ['plan', 'Programate']] },
   { id: 'activitati', name: 'ACTIVITĂȚI', title: 'Activități', lead: '',
-    items: [['vot', 'Vot'], ['roata-premii', 'Roata'], ['bingo', 'Bingo'], ['sarcini', 'Donează și alegi'], ['milestones', 'Milestones']] },
+    items: [['vot', 'Vot'], ['roata-premii', 'Roata'], ['bingo', 'Bingo'], ['sarcini', 'Donează și alegi'], ['obiectiv', 'Obiectivul zilei'], ['milestones', 'Milestones']] },
   { id: 'premii', name: 'PREMII', title: 'Premii', lead: '',
     items: [['premii', 'De dat'], ['tombola', 'Tombole'], ['unde', 'Unde se câștigă']] },
   { id: 'sponsori', name: 'SPONSORI', title: 'Sponsori', lead: '',
@@ -868,6 +872,7 @@ function waiting(id: string): { n: number; warn?: boolean } {
     case 'vot': return { n: S.suggestions.length + S.scheduled.length };
     case 'premii': return { n: dueRows(S.due.due).length };
     case 'sarcini': return { n: S.tasks?.pending ?? 0 };
+    case 'obiectiv': return { n: dayDone() ? 1 : 0 };
     case 'tombola': return { n: S.raffles.filter((r) => !r.ended_at).reduce((a, r) => a + (r.reward_error && r.reward_error !== 'test' ? 1 : 0)
       + (r.discord_error ? 1 : 0) + (r.posts_pending ?? 0), 0) };
     case 'bingo': return { n: S.bingo?.status.winners.length && !S.bingo.status.draws.length ? S.bingo.status.winners.length : 0 };
@@ -1267,6 +1272,30 @@ function tasksHtml(): string {
     <h3 class="h3s">Lista de pe overlay ${tip('Ex: 10 | Alege un campion. Max. 8.')}</h3>
     <textarea class="field" id="tasksList" rows="6" aria-label="Lista: câte una pe rând, suma | sarcina" placeholder="10 | Alege un campion" style="width:100%">${esc(draft)}</textarea>
     <div class="row"><button class="btn-primary" data-act="tasksSave">Salvează lista</button></div>
+  </section>`;
+}
+
+// «Obiectivul zilei» (owner, 26 Dec 2026): euros donated since the last reset, not counted while the clock is
+// frozen. Nothing happens by itself: the streamer freezes for the night by hand and someone resets it.
+const dayDone = () => !!S.day && S.day.target > 0 && S.day.amount >= S.day.target;
+const dayResetBtn = (cls: string) => `<button class="${cls}" data-act="dayReset">Resetează</button>`;
+function dayHtml(): string {
+  const g = S.day;
+  if (!g) return '<section class="card wide" id="obiectiv"><h2>Obiectivul zilei</h2><p class="empty">Nu e disponibil acum.</p></section>';
+  const frozen = !!S.timer?.paused_until && Date.parse(S.timer.paused_until) > Date.now();
+  const pct = Math.min(100, (g.amount / g.target) * 100);
+  return `<section class="card wide" id="obiectiv">
+    <h2>Obiectivul zilei ${tip('Donațiile în euro de la ultima resetare. Cât timpul e înghețat nu se numără. Înghețul se face de mână.')}${dayDone() ? ' <span class="pill ok">ATINS</span>' : ''}${frozen ? ' <span class="pill off">PAUZĂ · ÎNGHEȚAT</span>' : ''}</h2>
+    ${simBox(testBtn('donation', 'Donație 50 €', { n: 50 }, 'Donație de test, 50 €.') + testBtn('donation', 'Donație 250 €', { n: 250 }, 'Donație de test, 250 €.'), '')}
+    <div class="day-now"><strong>${euroTxt(g.amount)}</strong><span class="muted">din ${euroTxt(g.target)} · de la ${when(new Date(g.since).toISOString())}</span></div>
+    <div class="day-bar" role="img" aria-label="${euroTxt(g.amount)} din ${euroTxt(g.target)}"><span style="width:${pct}%"></span></div>
+    <div class="row">${dayResetBtn('btn-primary')}</div>
+    <h3 class="h3s">Setări</h3>
+    <div class="row">
+      <label class="inline">Suma (€)<input class="field" type="number" inputmode="decimal" min="1" max="100000" step="1" id="dayTarget" value="${g.target}" style="width:110px"></label>
+      <label class="inline" style="flex:1 1 260px">Ce se întâmplă<input class="field" id="dayReward" maxlength="40" value="${esc(g.reward)}" style="flex:1"></label>
+      <button class="btn-ghost" data-act="daySave">Salvează</button>
+    </div>
   </section>`;
 }
 
@@ -1825,6 +1854,8 @@ function streamerTasks(): STask[] {
   const raised = Number(S.stats?.raised ?? 0);
   for (const q of S.tasks?.queue ?? []) out.push({ kind: 'PLĂTIT', cls: 'ok', t: `${euroTxt(q.price)} · ${q.title}`, d: `${q.name} · ${hmRo(new Date(q.at).toISOString())}`,
     act: `${taskNoteHtml(q, 'stnote')}<button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button>` });
+  if (S.day && dayDone()) out.push({ kind: 'OBIECTIV', cls: 'ok', t: `Obiectivul zilei: ${euroTxt(S.day.amount)}`, d: S.day.reward,
+    act: `<a class="btn btn-ghost" href="#rapid">Îngheață</a>${dayResetBtn('btn-primary')}` });
   for (const c of S.scheduled) out.push({ kind: 'VOT', cls: 'white', t: c.title, d: c.scheduled_for ? `A câștigat votul · ${c.scheduled_for}` : 'A câștigat votul',
     act: `<input class="field" type="url" id="clip-${c.id}" data-clip="${c.id}" placeholder="Link clip" aria-label="Link clip: ${esc(c.title)}"><button class="btn-primary" data-act="done" data-id="${c.id}">Făcută</button>` });
   S.goals.forEach((g, i) => {
@@ -2175,6 +2206,7 @@ function render() {
     'sponsori': () => sponsorsHtml(),
     'test': () => testCardHtml(),
     'sarcini': () => tasksHtml(),
+    'obiectiv': () => dayHtml(),
     'zona': () => `
     <section class="card wide danger" id="zona">
       <h2>Încheiere</h2>
@@ -2880,6 +2912,8 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     S.tasksDraft = null;
     return call('mod_tasks_set', { p_items: items }, 'Salvat.');
   },
+  dayReset: () => ask(`Resetezi obiectivul zilei? ${euroTxt(S.day?.amount ?? 0)} → 0 €`) && call('mod_day_goal_reset', {}, 'De la zero.'),
+  daySave: () => call('mod_day_goal_set', { p_target: Number(val('dayTarget').replace(',', '.')), p_reward: val('dayReward') }, 'Salvat.'),
   mod: () => val('newMod').trim() && call('mod_set_moderator', { p_login: val('newMod'), p_on: true }, 'Moderator adăugat.'),
   skipDone: (el) => call('mod_skipped_done', { p_id: el.dataset.id }, 'Gata.'),
   autoSave: () => call('mod_autopilot_set', { p: {
@@ -3085,7 +3119,7 @@ if (demo) {
   setInterval(async () => {
     if (document.visibilityState !== 'visible' || !S.me?.is_moderator) return;
     const { data } = await (db as any).rpc('public_state', { p_have: psV });
-    if (data?.parts && 'tasks' in data.parts) refresh();
+    if (data?.parts && ('tasks' in data.parts || 'daygoal' in data.parts)) refresh();
   }, 10_000);
   // The health card refreshes on its own every minute (only that card: forms being typed stay as they are).
   setInterval(async () => {
