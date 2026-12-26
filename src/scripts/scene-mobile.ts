@@ -10,6 +10,7 @@ import { visibleSponsors } from '../lib/sponsorViews';
 import { derive, initialState } from '../lib/derive';
 import { monoDigits } from '../lib/format';
 import { countdownTarget, secondTicker } from '../lib/tick';
+import { selfUpdate } from './self-update';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -134,6 +135,7 @@ if (demo) {
     window.setInterval(sync, 2000);
   });
 } else {
+  selfUpdate(() => sponBusy);
   void import('./live').then(({ Live }) => {
     const live = new Live(data, {
       onData(patch) { data = { ...data, ...patch }; drawAll(); },

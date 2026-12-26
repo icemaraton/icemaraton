@@ -20,6 +20,7 @@ import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
 import { countdownTarget, secondTicker } from '../lib/tick';
 import { monoDigits } from '../lib/format';
+import { carried, selfUpdate } from './self-update';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -269,7 +270,8 @@ function drawTasks() {
   // Same requests, same count and same box size as last time: leave the list as it is (no rebuild, no
   // measuring every poll, and a «new» highlight still running isn't cut short).
   const qk = JSON.stringify([queue.map((q) => [q.id, q.price, q.name, q.title, q.note ?? '']), pending, box.clientHeight]);
-  if (qk === queueKey && !fresh.length && !noted.size) { tasksFirst = false; return; }
+  // Requests already waiting when the page (re)loads aren't announced: «first» lasts until the real list is here.
+  if (qk === queueKey && !fresh.length && !noted.size) { if (t) tasksFirst = false; return; }
   queueKey = qk;
   // One line per request (owner, 20 Dec 2026: only two fitted, a third was hidden): the note («Ce a ales»)
   // takes the title's place, since the price list above already says what each price is.
@@ -292,7 +294,7 @@ function drawTasks() {
     $('#scc-tasks').animate([{ borderColor: '#3FD0FF' }, { borderColor: '#1E4560' }], { duration: 1600 });
     window.setTimeout(() => toast(`${q.name} a ales: ${q.title}`), 1600);
   }
-  tasksFirst = false;
+  if (t) tasksFirst = false;
 }
 
 // ---- Notices -------------------------------------------------------------------------
@@ -598,13 +600,16 @@ if (demo) {
     };
   });
 } else {
+  lastId = carried().lastId ?? null;   // after its own reload: go on from the last event shown
+  // Snow and ice only move while the source is on screen.
+  selfUpdate(() => !!gain || toastBusy || (!document.hidden && (iceT !== iceTarget || P.some((f) => !f.amb))), () => ({ lastId }));
   void import('./live').then(({ Live }) => {
     const live = new Live(data, {
-      onData(patch, first) {
+      onData(patch) {
         data = { ...data, ...patch };
         if (patch.ticker) {
           const newest = [...data.ticker].reverse();
-          if (first || lastId === null) queueEvents(newest, true);
+          if (lastId === null) queueEvents(newest, true);
           else void live.feedSince(lastId).then((items) => queueEvents(items, false));
         }
         drawAll();

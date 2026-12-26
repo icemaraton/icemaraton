@@ -9,6 +9,7 @@ import type { SiteData, TickerItem } from '../data/types';
 import { tickerItem } from '../lib/events';
 import { derive, initialState } from '../lib/derive';
 import { countdownTarget, secondTicker } from '../lib/tick';
+import { carried, selfUpdate } from './self-update';
 
 const params = new URLSearchParams(location.search);
 const show = new Set((params.get('show') ?? 'timer,goal,events').split(','));
@@ -196,6 +197,10 @@ if (params.has('demo')) {
     if (first && !params.has('promoNow')) window.setTimeout(() => popEvent(first.time, first.user, first.what), 600);
   });
 } else {
+  const from = carried();
+  lastId = from.lastId ?? null;
+  from.codes?.forEach((c) => seenCodes.add(c));
+  selfUpdate(() => showing || codeEl.classList.contains('show'), () => ({ lastId, codes: [...seenCodes] }));
   void import('./live').then(({ Live }) => {
     const live = new Live(data, {
       onData(patch, first) {
@@ -203,7 +208,7 @@ if (params.has('demo')) {
         // Pop up only events that arrive while the overlay is open, every one of them.
         if (patch.ticker) {
           const newest = [...data.ticker].reverse();
-          if (first || lastId === null) queueEvents(newest, true);
+          if (lastId === null) queueEvents(newest, true);
           else void live.feedSince(lastId).then((items) => queueEvents(items, false));
         }
         checkWin(first);

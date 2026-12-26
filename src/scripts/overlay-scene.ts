@@ -23,6 +23,7 @@ import { FALLBACK_LINE } from '../data/content';
 import { count, fmtInt } from '../lib/format';
 import { rafflePanel } from './overlay-raffle';
 import { overlaySound } from './overlay-sound';
+import { carried, selfUpdate } from './self-update';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -813,6 +814,17 @@ function playDraw(winner: string, entrants: string[], prize: string, sponsor: st
 // Draw sounds (countdown, spin clicks, win chime); &sound=0 turns them off, &vol=0–1 sets the level.
 const drawSound = overlaySound(show.has('draw') && params.get('sound') !== '0', params.has('vol') ? Number(params.get('vol')) : 0.8);
 const raffleView = show.has('draw') && !brb ? rafflePanel($('.ov-raffle'), calm, drawSound) : null;
+/** Something is on screen that a reload would cut (or play again): the widget updates itself later. */
+function playing(): boolean {
+  const recent = (at: number | undefined) => !!at && Date.now() - at < 100_000;   // a draw this recent would replay
+  const r = show.has('draw') ? data.raffle : null;
+  const round = show.has('moments') ? data.round : null;
+  return !!gain || bubbleBusy || momentBusy || sponBusy
+    || !!sceneEl.querySelector('.ov-code.show, .ov-promo.show, .ov-draw.show, .enter-frozen, .enter-double')
+    || r?.phase === 'ready' || r?.phase === 'closed' || recent(r?.draw?.shownAt)
+    || (show.has('draw') && recent(data.bingo.draw?.shownAt))
+    || (!!round && Math.abs(Date.now() - round.closesAt) < 45_000);
+}
 function onData(first: boolean) {
   raffleView?.update(data.raffle ?? null);
   checkDraw();
@@ -852,13 +864,18 @@ if (params.has('demo')) {
     if (t && !brb && !params.has('promoNow')) window.setTimeout(() => { bubbleQ.push(t); void bubbleLoop(); }, 600);
   });
 } else {
+  // After its own reload: go on from the last event shown; codes already shown don't come back.
+  const from = carried();
+  lastId = from.lastId ?? null;
+  from.codes?.forEach((c) => seenCodes.add(c));
+  selfUpdate(playing, () => ({ lastId, codes: [...seenCodes] }));
   void import('./live').then(({ Live }) => {
     const live = new Live(data, {
       onData(patch, first) {
         data = { ...data, ...patch };
         if (patch.ticker) {
           const newest = [...data.ticker].reverse();
-          if (first || lastId === null) queueEvents(newest, true);
+          if (lastId === null) queueEvents(newest, true);
           else void live.feedSince(lastId).then((items) => queueEvents(items, false));
         }
         onData(first);
