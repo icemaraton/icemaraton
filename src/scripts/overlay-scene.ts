@@ -21,6 +21,7 @@ import { countdownTarget, secondTicker } from '../lib/tick';
 import { LineBag, fillLine, groupFor, varsFor } from '../lib/lines';
 import { FALLBACK_LINE } from '../data/content';
 import { count, fmtInt } from '../lib/format';
+import { codeGives, codeHead, codeKey, type OverlayCode } from '../lib/codeText';
 import { rafflePanel } from './overlay-raffle';
 import { overlaySound } from './overlay-sound';
 import { carried, selfUpdate } from './self-update';
@@ -543,19 +544,17 @@ function fitCode(t: HTMLElement | null) {
 }
 const seenCodes = new Set<string>();
 let codeTimer: number | undefined;
-function showCode(c: { code: string; sponsor: string | null; expires_at: string; screen_secs?: number | null; kind?: 'spin' | 'points' } | null) {
+function showCode(c: OverlayCode | null) {
   const el = $('.ov-code');
   if (!show.has('code')) return;
   if (!c) { if (shownCode && !shownCode.startsWith('TEST')) { el.classList.remove('show'); shownCode = ''; } return; }
-  const key = `${c.code}|${c.expires_at}`;
+  const key = codeKey(c);
   if (key === shownCode || seenCodes.has(key)) return;
   shownCode = key;
   seenCodes.add(key);
   const end = Date.parse(c.expires_at);
-  const sp = c.sponsor ? esc(c.sponsor.toUpperCase()) : '';
-  const head = c.kind === 'points' ? `PUNCTE${sp ? ` ${sp}` : ''}` : 'ROTIRE BONUS';
-  const sub = `Scrie-l pe site, la Roata lui Lucky · <strong>${c.kind === 'points' ? '+1 intrare tombolă' : '+1 roată gratis'}</strong>`;
-  el.innerHTML = `<p class="cd-head"><span>COD SECRET · ${head}</span><span data-cleft></span></p><p class="cd-code" style="white-space:nowrap">${esc(c.code)}</p><p class="cd-sub">${sub}</p>`;
+  const sub = `Scrie-l pe site, la Roata lui Lucky · <strong>${codeGives(c)}</strong>`;
+  el.innerHTML = `<p class="cd-head"><span>${esc(codeHead(c))}</span><span data-cleft></span></p><p class="cd-code" style="white-space:nowrap">${esc(c.code)}</p><p class="cd-sub">${sub}</p>`;
   fitCode(el.querySelector<HTMLElement>('.cd-code'));
   el.classList.add('show');
   clearInterval(codeTimer);

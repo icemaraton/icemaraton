@@ -699,6 +699,14 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       /* «Scena de mobil» (?scene=mobile, src/scripts/scene-mobile.ts): the sponsor box and the timer alone. */
       .ssp-spon { padding: 12px; }
       .ssp-spon .scc-one { flex: 1 1 auto; }
+      /* between them, only while a secret code is on stream (owner, 27 Dec 2026) */
+      .ssp-code { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 24px 10px; border-color: var(--ice); opacity: 0; transition: opacity .6s; }
+      .ssp-code.show { opacity: 1; }
+      .ssp-code p { margin: 0; white-space: nowrap; font-family: 'Barlow Condensed', sans-serif; }
+      .ssp-chead { display: flex; justify-content: space-between; gap: 16px; font-weight: 800; font-size: 22px; line-height: 1; letter-spacing: .1em; color: #B7C4D4; } .ssp-chead b { color: #F2F5FA; letter-spacing: .04em; }
+      .ssp-ccode { overflow: hidden; font-style: italic; font-weight: 900; font-size: 68px; line-height: .95; letter-spacing: .06em; color: #FFFFFF; }
+      .ssp-csub { font-weight: 700; font-size: 24px; line-height: 1; color: #C9D2DF; } .ssp-csub strong { color: var(--ice); }
+      body.calm .ssp-code { transition: none; }
       /* the digits' same-width boxes are spans too: keep them out of the unit labels' style (.scc-cg span) */
       .scc-cg b .dg { margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
     </style>

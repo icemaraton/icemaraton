@@ -1,6 +1,7 @@
 // «Scena de mobil» (/overlay/?scene=mobile): one OBS Browser Source for the streamer's mobile streams,
-// Full HD (1920×1080), transparent, separate from «Camera de control» (owner, 19 Dec 2026; named «mobile scene» by the owner). Only two
-// boxes, in the bottom corners: the Sponsori one at a time (left) and the time left (right). Same
+// Full HD (1920×1080), transparent, separate from «Camera de control» (owner, 19 Dec 2026; named «mobile scene» by the owner).
+// Boxes along the bottom: the Sponsori one at a time (left), the time left (right) and, between them, only while a
+// secret code is on stream, the code (owner, 27 Dec 2026; needs ?key= like the «Codul secret» piece). Same
 // look as the control scene's panels (shared .scc-* styles); no photo, no holes, no snow or notices.
 // Drawn on a 1920×1080 grid and scaled to the source (2560×1440 = ×4/3). ?demo: sample data.
 
@@ -10,14 +11,16 @@ import { visibleSponsors } from '../lib/sponsorViews';
 import { derive, initialState } from '../lib/derive';
 import { monoDigits } from '../lib/format';
 import { countdownTarget, secondTicker } from '../lib/tick';
-import { selfUpdate } from './self-update';
+import { codeGives, codeHead, codeKey, type OverlayCode } from '../lib/codeText';
+import { carried, selfUpdate } from './self-update';
 
 const params = new URLSearchParams(location.search);
 const calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const demo = params.has('demo');
+const overlayKey = params.get('key');
 
 // Bottom corners, 48 px in from the sides and 45 px up from the bottom, like «Camera de control».
-const BOX = { spon: { x: 48, y: 879, w: 456, h: 156 }, timer: { x: 1344, y: 879, w: 528, h: 156 } };
+const BOX = { spon: { x: 48, y: 879, w: 456, h: 156 }, code: { x: 552, y: 879, w: 744, h: 156 }, timer: { x: 1344, y: 879, w: 528, h: 156 } };
 
 document.getElementById('compact')!.hidden = true;
 const root = document.getElementById('mobile')!;
@@ -30,6 +33,9 @@ const pos = (b: { x: number; y: number; w: number; h: number }) => `left:${b.x}p
 
 root.innerHTML = `
   <section class="scc-panel scc-spon ssp-spon" style="${pos(BOX.spon)}"><div class="scc-one" data-spon></div></section>
+  <section class="scc-panel ssp-code" style="${pos(BOX.code)}" data-code aria-live="polite">
+    <p class="ssp-chead"><span data-chead></span><b data-cleft></b></p><p class="ssp-ccode" data-ccode></p><p class="ssp-csub">Scrie-l pe site, la Roata lui Lucky · <strong data-cgives></strong></p>
+  </section>
   <section class="scc-panel scc-timer ssp-timer" style="${pos(BOX.timer)}">
     <p class="scc-tline"><span class="scc-tag" data-tag>LIVE</span><span class="scc-by" data-by></span></p>
     <div class="scc-clock">${['ZILE', 'ORE', 'MIN', 'SEC'].map((u, i) => `${i ? '<i class="scc-colon">:</i>' : ''}<div class="scc-cg"><b data-cg="${i}">--</b><span>${u}</span></div>`).join('')}</div>
@@ -119,6 +125,38 @@ function nextSponsor() {
 }
 window.setInterval(nextSponsor, SPON_MS);
 
+// ---- Secret code: shows with its screen time from /mod, then leaves and never comes back. ----
+const codeEl = $('[data-code]');
+const seenCodes = new Set<string>();
+let shownCode = '';
+let codeTick: number | undefined, codeHide: number | undefined;
+function hideCode() {
+  codeEl.classList.remove('show');
+  shownCode = '';
+  window.clearInterval(codeTick);
+  window.clearTimeout(codeHide);
+}
+function showCode(c: OverlayCode | null) {
+  if (!c) { if (shownCode) hideCode(); return; }   // stopped on /mod, or all its uses are gone
+  const key = codeKey(c);
+  if (key === shownCode || seenCodes.has(key)) return;
+  if (shownCode) hideCode();
+  shownCode = key;
+  seenCodes.add(key);
+  const end = Date.parse(c.expires_at);
+  setText($('[data-chead]'), codeHead(c));
+  setText($('[data-cgives]'), codeGives(c));
+  const word = $('[data-ccode]');
+  setText(word, c.code);
+  word.style.fontSize = '';
+  if (word.scrollWidth > word.clientWidth) word.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(word).fontSize) * word.clientWidth / word.scrollWidth)}px`;
+  const left = () => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); $('[data-cleft]').innerHTML = monoDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); };
+  left();
+  codeTick = window.setInterval(left, 1000);
+  codeHide = window.setTimeout(hideCode, Math.max(5_000, Math.min((c.screen_secs || 60) * 1000, end - Date.now())));
+  codeEl.classList.add('show');
+}
+
 function drawAll() {
   drawTimer();
   drawSponsors();
@@ -129,13 +167,21 @@ secondTicker(Date.now, () => countdownTarget(view(data)), drawTimer);
 if (demo) {
   void import('../demo/backend').then(({ DemoBackend }) => {
     const api = new DemoBackend();
-    const sync = () => { data = api.toSiteData(); drawAll(); };
+    // No code on in the demo: a sample one, so its place is visible in the preview.
+    const sample: OverlayCode = { code: 'VISCOL', sponsor: 'ASUS ROG', expires_at: new Date(Date.now() + 600_000).toISOString(), screen_secs: 600, kind: 'points' };
+    const sync = () => {
+      data = api.toSiteData();
+      drawAll();
+      const c = api.currentCode();
+      showCode(c ? { code: c.code, sponsor: c.sponsor, expires_at: new Date(c.expiresAt).toISOString(), screen_secs: c.screen ?? null, kind: c.kind } : sample);
+    };
     api.subscribe(sync);
     sync();
     window.setInterval(sync, 2000);
   });
 } else {
-  selfUpdate(() => sponBusy);
+  for (const c of carried().codes ?? []) seenCodes.add(c);   // after its own reload: codes already shown stay away
+  selfUpdate(() => sponBusy || !!shownCode, () => ({ codes: [...seenCodes] }));
   void import('./live').then(({ Live }) => {
     const live = new Live(data, {
       onData(patch) { data = { ...data, ...patch }; drawAll(); },
@@ -143,6 +189,12 @@ if (demo) {
       onTest() {},
     }, { intervalMs: 3000, pollHidden: true });
     void live.start();
+    if (overlayKey) {
+      // No answer (network) is not «no code»: keep what is on screen.
+      const poll = async () => { const { data: rows, error } = await live.overlayCode(overlayKey); if (!error) showCode(rows?.[0] ?? null); };
+      void poll();
+      window.setInterval(() => void poll(), 8_000);
+    }
   });
 }
 drawAll();
