@@ -634,11 +634,12 @@ function drawTop() {
 }
 
 // ---- «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026) ------------------------------------
-// Euros donated since the last «Resetează» on /mod; the server doesn't count donations while the clock is
-// frozen, and the piece says so. Reaching it only changes the look: the streamer freezes by hand.
+// Euros donated since 00:00 (the server starts again from 0 at midnight and doesn't count donations while the clock
+// is frozen, and the piece says so). Two lines: the step on the way («Song request ON») and the goal; a reached one
+// turns ice with a tick. Reaching the goal only changes the look: the streamer freezes by hand.
 const dayEl = show.has('day') ? $('.ov-day') : null;
 const euro = (n: number) => `${Number.isInteger(n) ? fmtInt(n) : n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-let dayWas: boolean | null = null;
+let dayWas: number | null = null;
 function drawDay(view: SiteData, isFrozen: boolean) {
   if (!dayEl) return;
   const g = view.dayGoal;
@@ -654,11 +655,19 @@ function drawDay(view: SiteData, isFrozen: boolean) {
   setText($('[data-damt]'), euro(amount));
   setText($('[data-dof]'), `din ${euro(g.target)}`);
   $('[data-dbar]').style.width = `${Math.min(100, (amount / g.target) * 100)}%`;
-  const html = done ? esc(g.reward) : `<b>${esc(euro(g.target))}</b> = ${esc(g.reward)}`;
-  const txt = $('[data-dtxt]');
-  if (txt.dataset.h !== html) { txt.dataset.h = html; txt.innerHTML = html; txt.style.fontSize = txt.textContent!.length > 38 ? '16px' : ''; }
-  if (done && dayWas === false) restart(dayEl, 'hit');
-  dayWas = done;
+  const line = (el: HTMLElement, at: number, what: string) => {
+    const on = amount >= at;
+    const html = `La <b>${esc(euro(at))}</b>: ${esc(what)}${on ? ' ✓' : ''}`;
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; el.style.fontSize = el.textContent!.length > 38 ? '16px' : ''; }
+    el.classList.toggle('on', on);
+  };
+  const stepEl = $('[data-dstep]'), mark = $('[data-dmark]');
+  stepEl.hidden = mark.hidden = !g.step;
+  if (g.step) { line(stepEl, g.step.target, g.step.reward); mark.style.left = `${(g.step.target / g.target) * 100}%`; }
+  line($('[data-dtxt]'), g.target, g.reward);
+  const reached = Number(!!g.step && amount >= g.step.target) + Number(done);
+  if (dayWas !== null && reached > dayWas) restart(dayEl, 'hit');
+  dayWas = reached;
 }
 
 // ---- Quiet partner line every few minutes -------------------------------------------

@@ -160,9 +160,11 @@ export interface SiteData {
   badgeCounts: Record<string, number> | null;
 }
 
-/** «Obiectivul zilei» (owner, 26 Dec 2026): euros donated since the last «Resetează» on /mod; donations made
- *  while the clock is frozen don't count. Reaching it does nothing by itself: the streamer freezes by hand. */
-export interface DayGoal { target: number; reward: string; amount: number; since: number }
+/** «Obiectivul zilei» (owner, 26–27 Dec 2026): euros donated since 00:00 Romania time (reset by itself at midnight);
+ *  donations made while the clock is frozen aren't counted. `step`: what happens on the way («Song request ON»). */
+export interface DayGoal { target: number; reward: string; amount: number; since: number; step: { target: number; reward: string } | null }
+/** A finished day of «Obiectivul zilei», as /mod lists it (`day`: 2026-12-27). */
+export interface DayResult { day: string; target: number; reward: string; amount: number; met: boolean; seen: boolean }
 
 /** A fixed-price request: one donation of exactly `price` € = this task, with the donor's name. */
 export interface DonationTasks {

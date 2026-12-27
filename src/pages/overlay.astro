@@ -343,22 +343,23 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-promo { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 4px 12px; background: rgba(5,6,8,.8); font-size: 14px; color: #AEB8C7; opacity: 0; transition: opacity .8s; }
       .ov-promo.show { opacity: 1; }
       /* «Sponsorii» piece (?part=sponsors, owner 14 Dec 2026): one box, the Sponsori one at a time, fading. */
-      /* «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026): euros donated since the last reset on /mod;
-         frozen = paused and pale; reached = ice, with what the streamer does. */
+      /* «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026): euros donated since 00:00; the step on the way
+         and the goal, one line each; frozen = paused and pale; reached = ice, with a tick. */
       .ov-day { position: absolute; left: 8px; top: 8px; width: 414px; height: 154px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 18px 13px; background: #08101A; border: 2px solid #1C2A3A; font-family: 'Barlow Condensed', sans-serif; transition: border-color .8s; }
       .ov-day p { margin: 0; }
       .dy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: italic 800 16px/1 'Barlow Condensed', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #8FA3BC; }
       .dy-head b { font-weight: 800; letter-spacing: .06em; color: #F2F5FA; }
       .dy-row { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
-      .dy-amt { font: italic 900 50px/.9 'Barlow Condensed', sans-serif; color: #fff; }
-      .dy-of { font: italic 800 28px/1 'Barlow Condensed', sans-serif; color: #8FA3BC; }
-      .dy-bar { height: 10px; background: #1A2230; overflow: hidden; }
+      .dy-amt { font: italic 900 42px/.9 'Barlow Condensed', sans-serif; color: #fff; }
+      .dy-of { font: italic 800 26px/1 'Barlow Condensed', sans-serif; color: #8FA3BC; }
+      .dy-bar { position: relative; height: 10px; background: #1A2230; overflow: hidden; }
+      .dy-bar i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #F2F5FA; }
       .dy-bar span { display: block; height: 100%; background: linear-gradient(90deg, #1E6BFF, var(--ice)); transition: width 1s ease; }
       .dy-txt { font: italic 800 20px/1.05 'Barlow Condensed', sans-serif; color: #F2F5FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .dy-txt b { font-weight: 900; color: var(--ice); }
+      .dy-txt.on { color: var(--ice); }
       .ov-day[data-state="done"] { border-color: var(--ice); }
       .ov-day[data-state="done"] .dy-head { color: var(--ice); }
-      .ov-day[data-state="done"] .dy-txt { color: var(--ice); }
       .ov-day[data-paused] .dy-amt, .ov-day[data-paused] .dy-txt { color: #C5D3E2; }
       .ov-day[data-paused] .dy-bar span { background: #9FB6CC; }
       .ov-day.hit { animation: dyHit 1.6s ease-out; }
@@ -795,7 +796,8 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       <div class="ov-day" data-part="day" data-state="run">
         <p class="dy-head"><span data-dhead>Obiectivul zilei</span><b data-dleft></b></p>
         <p class="dy-row"><span class="dy-amt" data-damt></span><span class="dy-of" data-dof></span></p>
-        <div class="dy-bar"><span data-dbar style="width:0"></span></div>
+        <div class="dy-bar"><span data-dbar style="width:0"></span><i data-dmark hidden></i></div>
+        <p class="dy-txt" data-dstep hidden></p>
         <p class="dy-txt" data-dtxt></p>
       </div>
       <div class="ov-top" data-part="top">

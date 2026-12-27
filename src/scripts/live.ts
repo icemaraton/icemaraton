@@ -328,7 +328,8 @@ export class Live {
     }
     if (has('daygoal')) {
       const g = P.daygoal;
-      patch.dayGoal = g ? { target: Number(g.target) || 0, reward: String(g.reward ?? ''), amount: Number(g.amount) || 0, since: ms(g.since) ?? 0 } : null;
+      patch.dayGoal = g ? { target: Number(g.target) || 0, reward: String(g.reward ?? ''), amount: Number(g.amount) || 0, since: ms(g.since) ?? 0,
+        step: g.step ? { target: Number(g.step.target) || 0, reward: String(g.step.reward ?? '') } : null } : null;
     }
     if (has('test')) {
       patch.testMode = P.test?.on && P.test.until ? { until: ms(P.test.until)!, by: P.test.by ?? null } : null;

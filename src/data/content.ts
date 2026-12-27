@@ -170,7 +170,7 @@ export const adventTree = ['12-24', '12-25'];
 export const overlayPieces: { id: string; label: string; what: string; w: number; h: number; key?: boolean }[] = [
   { id: 'timer', label: 'Cronometrul', what: 'Timpul rămas.', w: 340, h: 130 },
   { id: 'goal', label: 'Următorul milestone', what: 'Ce urmează și cât mai e.', w: 430, h: 180 },
-  { id: 'day', label: 'Obiectivul zilei', what: 'Donațiile de azi. Se oprește cât timpul e înghețat.', w: 430, h: 170 },
+  { id: 'day', label: 'Obiectivul zilei', what: 'Donațiile de azi, de la 00:00. Se oprește cât timpul e înghețat.', w: 430, h: 170 },
   { id: 'bubble', label: 'Balonul', what: 'Replica, lângă cameră. &tail=right: coada în dreapta.', w: 340, h: 200 },
   { id: 'vote', label: 'Votul live', what: 'Cât e deschis votul.', w: 400, h: 330 },
   { id: 'code', label: 'Codul secret', what: 'Când arătați un cod. Link privat.', w: 460, h: 170, key: true },

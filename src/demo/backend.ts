@@ -12,7 +12,7 @@ import challengesJson from '../../data/challenges.json';
 import { defaultGoals, defaultPrizes, popSlots, prizeColors } from '../data/content';
 import { bingoLines } from '../lib/bingo';
 import { WHEEL_NEED, WHEEL_GAP_MS } from '../lib/wheel';
-import type { AdventDay, LineGroup, BoardTab, Goal, Prize, SiteData } from '../data/types';
+import type { AdventDay, DayGoal, DayResult, LineGroup, BoardTab, Goal, Prize, SiteData } from '../data/types';
 import { amount, tickerItem } from '../lib/events';
 import { ago, fmtInt } from '../lib/format';
 import { site } from '../data/site';
@@ -96,7 +96,8 @@ export interface DemoState {
   /** «Donează și alegi»: the price list and the requests (same rules as public.donation_tasks / _queue). */
   tasksMenu?: { price: number; title: string }[];
   /** «Obiectivul zilei» (same rules as private.day_goal). */
-  dayGoal?: { target: number; reward: string; amount: number; since: number };
+  dayGoal?: DayGoal;
+  dayDays?: DayResult[];
   taskQueue?: { id: number; price: number; title: string; name: string; at: number; done: boolean; note?: string | null }[];
   /** «Camera de control» background photo (a small data URL in the demo). */
   sceneBg?: string | null;
@@ -1761,9 +1762,12 @@ export class DemoBackend {
       case 'mod_day_goal_set': return this.mutate((s) => {
         const target = Number(a.p_target), reward = String(a.p_reward ?? '').replace(/\s+/g, ' ').trim();
         if (!(target > 0 && target <= 100000) || !reward || reward.length > 40) fail('bad_day_goal');
-        s.dayGoal = { ...demoDayGoal(s), target, reward };
+        const st = a.p_step_target == null ? null : Number(a.p_step_target), sr = String(a.p_step_reward ?? '').replace(/\s+/g, ' ').trim();
+        if ((st === null) !== !sr || (st !== null && !(st > 0 && st < target && sr.length <= 40))) fail('bad_day_step');
+        s.dayGoal = { ...demoDayGoal(s), target, reward, step: st === null ? null : { target: st, reward: sr } };
       });
-      case 'mod_day_goal_reset': return this.mutate((s) => { s.dayGoal = { ...demoDayGoal(s), amount: 0, since: Date.now() }; });
+      case 'mod_day_goal_days': return demoDayDays(this.state);
+      case 'mod_day_goal_seen': return this.mutate((s) => { s.dayDays = demoDayDays(s).map((d) => (d.day === a.p_day ? { ...d, seen: true } : d)); });
       case 'mod_task_note': return this.mutate((s) => {
         const q = (s.taskQueue ?? []).find((x) => x.id === Number(a.p_id));
         if (!q) fail('no_task');
@@ -1858,7 +1862,9 @@ export class DemoBackend {
   }
 }
 
-const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: s.timer.startsAt ?? 0 };
+const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: new Date().setHours(0, 0, 0, 0), step: { target: 200, reward: 'Song request ON' } };
+/** Yesterday met, the day before not (sample results for /mod/?demo). */
+const demoDayDays = (s: DemoState): DayResult[] => s.dayDays ?? [[1, 262], [2, 143]].map(([ago, amount]) => ({ day: new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10), target: 250, reward: 'Înghețăm timpul la noapte', amount, met: amount >= 250, seen: false }));
 
 /** The owner's list (26 Dec 2026); /mod can change it. */
 function demoTasksMenu(s: DemoState) {
