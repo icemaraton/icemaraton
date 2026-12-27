@@ -344,7 +344,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .ov-promo.show { opacity: 1; }
       /* «Sponsorii» piece (?part=sponsors, owner 14 Dec 2026): one box, the Sponsori one at a time, fading. */
       /* «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026): euros donated since 00:00; the step on the way
-         and the goal, one line each; frozen = paused and pale; reached = ice, with a tick. */
+         and the goal, one line each; reached = ice, with a tick. */
       .ov-day { position: absolute; left: 8px; top: 8px; width: 414px; height: 154px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 18px 13px; background: #08101A; border: 2px solid #1C2A3A; font-family: 'Barlow Condensed', sans-serif; transition: border-color .8s; }
       .ov-day p { margin: 0; }
       .dy-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: italic 800 16px/1 'Barlow Condensed', sans-serif; letter-spacing: .13em; text-transform: uppercase; color: #8FA3BC; }
@@ -360,8 +360,6 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       .dy-txt.on { color: var(--ice); }
       .ov-day[data-state="done"] { border-color: var(--ice); }
       .ov-day[data-state="done"] .dy-head { color: var(--ice); }
-      .ov-day[data-paused] .dy-amt, .ov-day[data-paused] .dy-txt { color: #C5D3E2; }
-      .ov-day[data-paused] .dy-bar span { background: #9FB6CC; }
       .ov-day.hit { animation: dyHit 1.6s ease-out; }
       @keyframes dyHit { 0% { box-shadow: 0 0 0 0 rgba(63, 208, 255, .9); } 100% { box-shadow: 0 0 0 26px rgba(63, 208, 255, 0); } }
       body.calm .ov-day.hit { animation: none; } body.calm .dy-bar span { transition: none; }

@@ -161,7 +161,7 @@ export interface SiteData {
 }
 
 /** «Obiectivul zilei» (owner, 26–27 Dec 2026): euros donated since 00:00 Romania time (reset by itself at midnight);
- *  donations made while the clock is frozen aren't counted. `step`: what happens on the way («Song request ON»). */
+ *  donations made while the clock is frozen count too. `step`: what happens on the way («Song request ON»). */
 export interface DayGoal { target: number; reward: string; amount: number; since: number; step: { target: number; reward: string } | null }
 /** A finished day of «Obiectivul zilei», as /mod lists it (`day`: 2026-12-27). */
 export interface DayResult { day: string; target: number; reward: string; amount: number; met: boolean; seen: boolean }

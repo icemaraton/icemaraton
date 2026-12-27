@@ -93,7 +93,7 @@ function draw() {
   drawTimer(v, view);
   drawSponsorPiece();
   drawTop();
-  drawDay(view, v.isFrozen);
+  drawDay(view);
   // Next milestone
   setText($('[data-mtag]'), v.allGoalsDone ? 'TOATE MILESTONE-URILE' : 'URMĂTORUL MILESTONE');
   setText($('[data-mleft]'), v.nextLeft.toUpperCase());
@@ -634,13 +634,13 @@ function drawTop() {
 }
 
 // ---- «Obiectivul zilei» piece (?part=day, owner 26 Dec 2026) ------------------------------------
-// Euros donated since 00:00 (the server starts again from 0 at midnight and doesn't count donations while the clock
-// is frozen, and the piece says so). Two lines: the step on the way («Song request ON») and the goal; a reached one
+// Euros donated since 00:00 (the server starts again from 0 at midnight; a frozen clock changes nothing
+// here). Two lines: the step on the way («Song request ON») and the goal; a reached one
 // turns ice with a tick. Reaching the goal only changes the look: the streamer freezes by hand.
 const dayEl = show.has('day') ? $('.ov-day') : null;
 const euro = (n: number) => `${Number.isInteger(n) ? fmtInt(n) : n.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 let dayWas: number | null = null;
-function drawDay(view: SiteData, isFrozen: boolean) {
+function drawDay(view: SiteData) {
   if (!dayEl) return;
   const g = view.dayGoal;
   dayEl.style.visibility = g ? '' : 'hidden';   // nothing until the first answer
@@ -649,9 +649,8 @@ function drawDay(view: SiteData, isFrozen: boolean) {
   const amount = params.has('demo') && params.get('state') === 'reached' ? g.target + 12 : g.amount;
   const done = amount >= g.target;
   dayEl.dataset.state = done ? 'done' : 'run';
-  dayEl.toggleAttribute('data-paused', isFrozen);
   setText($('[data-dhead]'), done ? 'Obiectiv atins' : 'Obiectivul zilei');
-  setText($('[data-dleft]'), isFrozen ? 'Pauză · înghețat' : done ? '' : `Mai sunt ${euro(g.target - amount)}`);
+  setText($('[data-dleft]'), done ? '' : `Mai sunt ${euro(g.target - amount)}`);
   setText($('[data-damt]'), euro(amount));
   setText($('[data-dof]'), `din ${euro(g.target)}`);
   $('[data-dbar]').style.width = `${Math.min(100, (amount / g.target) * 100)}%`;

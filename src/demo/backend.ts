@@ -470,8 +470,8 @@ export class DemoBackend {
       s.stats.raised += kind === 'donation' ? quantity : 0;
       const e: DemoEvent = { id: ++s.seq, kind, tier, quantity, currency, seconds_added: seconds, doubled, user_login: user, user_name: user ?? 'Anonim', at: now };
       s.events = [e, ...s.events].slice(0, 60);
-      // «Obiectivul zilei»: not while the clock is frozen.
-      if (kind === 'donation' && t.status === 'live' && !(t.pausedUntil && t.pausedUntil > now)) s.dayGoal = { ...demoDayGoal(s), amount: demoDayGoal(s).amount + quantity };
+      // «Obiectivul zilei»: also while the clock is frozen.
+      if (kind === 'donation' && t.status === 'live') s.dayGoal = { ...demoDayGoal(s), amount: demoDayGoal(s).amount + quantity };
       // «Donează și alegi»: a donation of exactly a listed amount, while live, becomes a request.
       const task = kind === 'donation' && t.status === 'live' ? demoTasksMenu(s).find((m) => m.price === quantity) : undefined;
       if (task) s.taskQueue = [...(s.taskQueue ?? []), { id: e.id, price: task.price, title: task.title, name: user ?? 'Anonim', at: now, done: false }];

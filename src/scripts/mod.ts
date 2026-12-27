@@ -1281,7 +1281,7 @@ function tasksHtml(): string {
   </section>`;
 }
 
-// «Obiectivul zilei» (owner, 26–27 Dec 2026): euros donated since 00:00, not counted while the clock is frozen. At
+// «Obiectivul zilei» (owner, 26–27 Dec 2026): euros donated since 00:00, also while the clock is frozen. At
 // midnight it starts from 0 by itself and the day's result is noted; the streamer freezes for the night by hand.
 const dayDone = () => !!S.day && S.day.target > 0 && S.day.amount >= S.day.target;
 const clockFrozen = () => !!S.timer?.paused_until && Date.parse(S.timer.paused_until) > Date.now();
@@ -1292,10 +1292,9 @@ const dayRo = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ro-R
 function dayHtml(): string {
   const g = S.day;
   if (!g) return '<section class="card wide" id="obiectiv"><h2>Obiectivul zilei</h2><p class="empty">Nu e disponibil acum.</p></section>';
-  const frozen = clockFrozen();
   const pct = Math.min(100, (g.amount / g.target) * 100);
   return `<section class="card wide" id="obiectiv">
-    <h2>Obiectivul zilei ${tip('Donațiile în euro de la 00:00. Se resetează singur la miezul nopții. Cât timpul e înghețat nu se numără. Înghețul se face de mână.')}${dayDone() ? ' <span class="pill ok">ATINS</span>' : ''}${frozen ? ' <span class="pill off">PAUZĂ · ÎNGHEȚAT</span>' : ''}</h2>
+    <h2>Obiectivul zilei ${tip('Donațiile în euro de la 00:00. Se resetează singur la miezul nopții. Înghețul se face de mână.')}${dayDone() ? ' <span class="pill ok">ATINS</span>' : ''}</h2>
     ${simBox(testBtn('donation', 'Donație 50 €', { n: 50 }, 'Donație de test, 50 €.') + testBtn('donation', 'Donație 250 €', { n: 250 }, 'Donație de test, 250 €.'), '')}
     <div class="day-now"><strong>${euroTxt(g.amount)}</strong><span class="muted">din ${euroTxt(g.target)} · azi, de la 00:00</span></div>
     <div class="day-bar" role="img" aria-label="${euroTxt(g.amount)} din ${euroTxt(g.target)}"><span style="width:${pct}%"></span></div>
