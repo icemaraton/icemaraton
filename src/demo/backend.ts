@@ -98,6 +98,8 @@ export interface DemoState {
   /** «Obiectivul zilei» (same rules as private.day_goal). */
   dayGoal?: DayGoal;
   dayDays?: DayResult[];
+  /** Notes for the streamer (private.streamer_notes). */
+  notes?: { id: number; text: string; at: string }[];
   taskQueue?: { id: number; price: number; title: string; name: string; at: number; done: boolean; note?: string | null }[];
   /** «Camera de control» background photo (a small data URL in the demo). */
   sceneBg?: string | null;
@@ -1766,6 +1768,8 @@ export class DemoBackend {
         if ((st === null) !== !sr || (st !== null && !(st > 0 && st < target && sr.length <= 40))) fail('bad_day_step');
         s.dayGoal = { ...demoDayGoal(s), target, reward, step: st === null ? null : { target: st, reward: sr } };
       });
+      case 'mod_streamer_notes': return demoNotes(this.state);
+      case 'mod_streamer_note_seen': if (this.asMod) fail('only_broadcaster'); return this.mutate((s) => { s.notes = demoNotes(s).filter((n) => n.id !== Number(a.p_id)); });
       case 'mod_day_goal_days': return demoDayDays(this.state);
       case 'mod_day_goal_seen': return this.mutate((s) => { s.dayDays = demoDayDays(s).map((d) => (d.day === a.p_day ? { ...d, seen: true } : d)); });
       case 'mod_task_note': return this.mutate((s) => {
@@ -1863,6 +1867,7 @@ export class DemoBackend {
 }
 
 const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: new Date().setHours(0, 0, 0, 0), step: { target: 200, reward: 'Song request ON' } };
+const demoNotes = (s: DemoState) => s.notes ?? [{ id: 1, text: 'Să dai refresh la daily goal widget, să îți ia ceva dacă s-a donat în freeze. Am adăugat donația de aseară, dar îi trebuie refresh să ia bine datele de după freeze.', at: new Date(Date.now() - 3 * 3_600_000).toISOString() }];
 /** Yesterday met, the day before not (sample results for /mod/?demo). */
 const demoDayDays = (s: DemoState): DayResult[] => s.dayDays ?? [[1, 262], [2, 143]].map(([ago, amount]) => ({ day: new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10), target: 250, reward: 'Înghețăm timpul la noapte', amount, met: amount >= 250, seen: false }));
 

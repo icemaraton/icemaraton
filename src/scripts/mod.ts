@@ -378,6 +378,8 @@ let S: {
   day: import('../data/types').DayGoal | null;
   /** Its finished days, newest first. */
   dayDays: import('../data/types').DayResult[];
+  /** Notes for the streamer, not dismissed yet (only the broadcaster login can). */
+  notes: { id: number; text: string; at: string }[];
   tasksDraft: string | null;
   /** «Camera de control»: the background photo (public_state part 'scene'). */
   sceneBg: string | null;
@@ -388,7 +390,7 @@ let S: {
   rSwap: number | null;
   /** The level picked for a round opened by hand (null = the auto round's level). */
   voteLevel: string | null;
-} = { rSwap: null, voteLevel: null, test: null, tasks: null, day: null, dayDays: [], tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, autoCode: null, overlayKey: null, report: null };
+} = { rSwap: null, voteLevel: null, test: null, tasks: null, day: null, dayDays: [], notes: [], tasksDraft: null, sceneBg: null, sponsors: [], spEdit: null, auto: null, view: 'rapid', liveTab: 'timp', page: 'acum', chat: null, lines: {}, smallDonation: 10, linesDraft: null, health: null, now: null, me: null, status: null, timer: null, stats: null, round: null, pool: [], hidden: [], scheduled: [], suggestions: [], due: { due: [], given: [] }, raffles: [], rafflePreview: null, mods: [], draft: [], goals: [], goalsDraft: null, bingo: null, bingoDraft: null, bingoSize: null, wheel: [], wheelDraft: null, codes: [], codePoints: [], codeOpts: null, autoCode: null, overlayKey: null, report: null };
 /** Bingo phase (as private.bingo_phase): moderators open and close it; no ticks until the close (owner, 24 Nov). */
 const bingoPhase = (): 'soon' | 'open' | 'closed' => {
   const B = S.bingo;
@@ -488,7 +490,7 @@ async function load() {
     S.auto = demoApi.rpc('mod_autopilot', {});
     S.sponsors = (demoApi.rpc('mod_sponsors', {}) as any[]) ?? [];
     const site = demoApi.toSiteData();
-    S.now = site.now; S.test = null; S.tasks = site.tasks ?? null; S.day = site.dayGoal ?? null; S.dayDays = (demoApi.rpc('mod_day_goal_days', {}) as typeof S.dayDays) ?? []; S.sceneBg = site.scene?.bg ?? null;
+    S.now = site.now; S.test = null; S.tasks = site.tasks ?? null; S.day = site.dayGoal ?? null; S.dayDays = (demoApi.rpc('mod_day_goal_days', {}) as typeof S.dayDays) ?? []; S.notes = (demoApi.rpc('mod_streamer_notes', {}) as typeof S.notes) ?? []; S.sceneBg = site.scene?.bg ?? null;
     S.lines = site.lines; S.smallDonation = site.smallDonation;
     S.chat = demoApi.rpc('mod_chat_status', {}) as typeof S.chat;
     if (draftStale()) autoDraft();
@@ -508,7 +510,7 @@ async function load() {
   }
   const anyDb = db as any;
   // Everything /mod shows, requested at once (one round trip instead of a chain of ten).
-  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles, codeOpts, codePts, autoCode], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus], dayDays] = await Promise.all([
+  const [meRes, [status, timer, stats, rounds, pool, scheduled, suggestions, due, mods, goals], [wheel, codes, okey, report, raffles, codeOpts, codePts, autoCode], health, auto, sponsors, psRes, chat, [bItems, bSet, bStatus], dayDays, notes] = await Promise.all([
     knownMod ? meQuery : Promise.resolve(null),
     Promise.all([
     db.rpc('mod_status'),
@@ -534,6 +536,7 @@ async function load() {
       db.rpc('mod_bingo_status'),
     ]),
     anyDb.rpc('mod_day_goal_days'),
+    anyDb.rpc('mod_streamer_notes'),
   ]);
   if (meRes) {
     S.me = meRes.data;
@@ -549,6 +552,7 @@ async function load() {
   S.tasks = ps.tasks ? { menu: (ps.tasks.menu ?? []).map((m: any) => ({ price: Number(m.price), title: String(m.title) })), queue: (ps.tasks.queue ?? []).map((q: any) => ({ id: Number(q.id), price: Number(q.price), title: String(q.title), name: String(q.name), at: Date.parse(q.at), note: q.note == null ? null : String(q.note) })), pending: Number(ps.tasks.pending) || 0 } : null;
   S.day = ps.daygoal ? { target: Number(ps.daygoal.target) || 0, reward: String(ps.daygoal.reward ?? ''), amount: Number(ps.daygoal.amount) || 0, since: Date.parse(ps.daygoal.since) || 0,
     step: ps.daygoal.step ? { target: Number(ps.daygoal.step.target) || 0, reward: String(ps.daygoal.step.reward ?? '') } : null } : null;
+  S.notes = (notes.data ?? []) as typeof S.notes;
   S.dayDays = ((dayDays.data ?? []) as any[]).map((d) => ({ ...d, target: Number(d.target), amount: Number(d.amount) }));
   S.lines = ps.lines?.groups ?? {}; S.smallDonation = Number(ps.lines?.smallDonation) || 10;
   S.chat = (chat.data as typeof S.chat) ?? null;
@@ -1861,10 +1865,13 @@ function todoHtml(): string {
 // entire console»): one list of what viewers paid for or won, oldest first per kind, each with
 // its own button. Moderators see it too.
 /** quiet: listed, but not counted in the red dot or the title count (the code raffle, drawn whenever the streamer wants). */
-type STask = { kind: string; cls: string; t: string; d: string; act: string; quiet?: boolean };
+type STask = { kind: string; cls: string; t: string; d: string; act: string; quiet?: boolean; note?: boolean };
 function streamerTasks(): STask[] {
   const out: STask[] = [];
   const raised = Number(S.stats?.raised ?? 0);
+  // Notes left for the streamer (owner, 27 Dec 2026): first in the list; the database lets only him dismiss one.
+  for (const n of S.notes) out.push({ kind: 'NOTĂ', cls: 'off', t: n.text, d: when(n.at), note: true,
+    act: isStreamer() ? `<button class="btn-primary" data-act="noteSeen" data-id="${n.id}">Văzut</button>` : onlyStreamer() });
   for (const q of S.tasks?.queue ?? []) out.push({ kind: 'PLĂTIT', cls: 'ok', t: `${euroTxt(q.price)} · ${q.title}`, d: `${q.name} · ${hmRo(new Date(q.at).toISOString())}`,
     act: `${taskNoteHtml(q, 'stnote')}<button class="btn-primary" data-act="taskDone" data-id="${q.id}">Făcută</button>` });
   if (S.day && dayToFreeze()) out.push({ kind: 'OBIECTIV', cls: 'ok', t: `Obiectivul zilei, azi: atins · ${euroTxt(S.day.amount)}`, d: S.day.reward, act: DAY_FREEZE });
@@ -1898,7 +1905,7 @@ function streamerTasks(): STask[] {
 function streamerTasksHtml(): string {
   const list = streamerTasks(), due = list.filter((x) => !x.quiet).length;
   return `<section class="card wide flush" id="de-facut"><h2>De făcut${due ? ` · ${due}` : ''}</h2>
-    ${list.length ? list.map((x) => `<div class="ib st-row"><span class="pill ${x.cls} ib-tag">${x.kind}</span><span class="ib-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span><span class="ib-a st-a">${x.act}</span></div>`).join('') : '<p class="muted flush-p">Nimic de făcut.</p>'}
+    ${list.length ? list.map((x) => `<div class="ib st-row${x.note ? ' st-note' : ''}"><span class="pill ${x.cls} ib-tag">${x.kind}</span><span class="ib-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span><span class="ib-a st-a">${x.act}</span></div>`).join('') : '<p class="muted flush-p">Nimic de făcut.</p>'}
   </section>`;
 }
 
@@ -2927,6 +2934,7 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     S.tasksDraft = null;
     return call('mod_tasks_set', { p_items: items }, 'Salvat.');
   },
+  noteSeen: (b) => call('mod_streamer_note_seen', { p_id: Number(b.dataset.id) }, 'Văzut.'),
   daySeen: (b) => call('mod_day_goal_seen', { p_day: b.dataset.day }, 'Văzut.'),
   daySave: () => call('mod_day_goal_set', { p_target: Number(val('dayTarget').replace(',', '.')), p_reward: val('dayReward'),
     p_step_target: val('dayStep').trim() ? Number(val('dayStep').replace(',', '.')) : null, p_step_reward: val('dayStepReward') }, 'Salvat.'),
