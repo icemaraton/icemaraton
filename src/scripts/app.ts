@@ -211,7 +211,7 @@ const errors: Record<string, string> = {
   pick_closed: 'Premiul a fost deja dat.',
   wheel_pick_unknown: 'Alege din listă.',
   not_enough_watch: 'Ai nevoie de 2 ore în chat de la ultima rotire.',
-  already_spun: 'Următoarea rotire vine la 12 ore după ultima.',
+  already_spun: 'Următoarea rotire vine la 24 de ore după ultima.',
   bingo_closed: 'Alegerile pentru bingo s-au închis.',
   bingo_not_open: 'Bingo nu s-a deschis încă.',
   bad_code: 'Cod greșit.',

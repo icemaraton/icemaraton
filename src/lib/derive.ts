@@ -28,8 +28,8 @@ export interface State {
   now: number;
   viewer: Viewer;
   viewerName: string;
-  /** Wheel: spins available now, minutes in chat since the last spin, 2 hours there but the 12 hours still running,
-   *  and when the 12 hours end (null: no wait). */
+  /** Wheel: spins available now, minutes in chat since the last spin, 2 hours there but the 24 hours still running,
+   *  and when the 24 hours end (null: no wait). */
   spins: number;
   watchedNow: number;
   spunNow: boolean;
@@ -277,14 +277,14 @@ export function derive(s: State, d: SiteData) {
   const res = s.result;
   const hasResult = res !== null && !spinning && !isOut;
   const isLose = res === d.losePrize;
-  // Wheel: everyone logged in, 2 hours in chat since the last spin and 12 hours after it = 1 spin, kept until used.
+  // Wheel: everyone logged in, 2 hours in chat since the last spin and 24 hours after it = 1 spin, kept until used.
   const NEED = WHEEL_NEED;
   const watched = Math.min(NEED, Math.max(0, s.watchedNow));
   const readyAt = s.wheelReadyAt !== null && s.wheelReadyAt > s.now ? s.wheelReadyAt : null;
   const spins = s.spins;
   const wheelLive = live;
   const flakesNote = !wheelLive ? 'Roata se deschide odată cu maratonul.'
-    : spins > 0 ? 'Rotirea ta te așteaptă. Următoarea vine la 12 ore după ce învârți.'
+    : spins > 0 ? 'Rotirea ta te așteaptă. Următoarea vine la 24 de ore după ce învârți.'
     : readyAt !== null && watched >= NEED ? `Următoarea rotire ${wheelWhen(readyAt, s.now)}.`
     : readyAt !== null ? `Următoarea rotire ${wheelWhen(readyAt, s.now)}, cu ${watched === 0 ? '2 ore' : `încă ${count(NEED - watched, 'minut', 'minute')}`} în chat.`
     : `Încă ${count(NEED - watched, 'minut', 'minute')} în chat pentru o rotire.`;
@@ -507,7 +507,7 @@ export function derive(s: State, d: SiteData) {
     const list = d.prizes.map((p, i) => ({ p, i })).filter(({ p, i }) => cat(p, i) === k);
     return { name, color: catColors[k], count: list.length,
       // A ticket slice shows what its raffle gives in brackets (owner, 16 Dec 2026); other sponsor prizes the sponsor.
-      items: k === 3 ? 'peste 12 ore ai o rotire nouă' : list.map(({ p }) => p[4] ? `${p[1]} (${p[4]})` : p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
+      items: k === 3 ? 'peste 24 de ore ai o rotire nouă' : list.map(({ p }) => p[4] ? `${p[1]} (${p[4]})` : p[3] ? `${p[1]} (${p[3]})` : p[1]).join(', ') };
   }).filter((g) => g.count > 0);
 
   // ---- Advent calendar: the 22 days ----
@@ -632,7 +632,7 @@ export function derive(s: State, d: SiteData) {
     spinClass: isOut ? 'btn-twitch' : spins > 0 || spinning ? 'btn-red' : 'btn-ghost',
     hasResult,
     resultTitle: hasResult && res !== null ? (isLose ? 'Data viitoare!' : 'Ai câștigat: ' + (d.prizes[res]?.[1] ?? '')) : '',
-    resultNote: isLose ? 'Următoarea rotire, peste 12 ore.' : 'Primești premiul pe stream.',
+    resultNote: isLose ? 'Următoarea rotire, peste 24 de ore.' : 'Primești premiul pe stream.',
     recentWins: d.recentWins,
 
     // The open mobile menu sits under the toast, so the toast waits.

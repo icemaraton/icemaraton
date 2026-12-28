@@ -126,7 +126,7 @@ export interface DemoState {
   spins: DemoSpin[];
   suggestions: DemoSuggestion[];
   /** Daily wheel: minutes watched on `day` (local date), and the day of the last spin. */
-  /** Wheel: minutes in chat since the last watch-time spin, the end of its 12 hours (`nextAt`), bonus spins.
+  /** Wheel: minutes in chat since the last watch-time spin, the end of its 24 hours (`nextAt`), bonus spins.
    *  `period`/`saved` are from older demo states and no longer read. */
   viewer: { state: Viewer; name: string; period?: string; watched: number; saved?: number; nextAt?: number | null; bonus: number };
   /** Wheel slices as moderators set them (labels, sponsor, win or not, weight). */
@@ -156,7 +156,7 @@ export interface DemoState {
 /** Same as the seeded `rates` table: seconds for every `per` units. */
 const RATES = { tier1: [360, 1], tier2: [720, 1], tier3: [1080, 1], gift: [360, 1], bits: [240, 400], donation: [360, 1] } as const;
 /** A raffle rule as private.raffle_rule_ok() checks it. */
-/** 1 when the watch-time spin is ready: 2 hours in chat since the last one and its 12 hours over. */
+/** 1 when the watch-time spin is ready: 2 hours in chat since the last one and its 24 hours over. */
 function wheelReady(v: { watched: number; nextAt?: number | null }): number {
   return v.watched >= WHEEL_NEED && (v.nextAt == null || Date.now() >= v.nextAt) ? 1 : 0;
 }
@@ -1055,7 +1055,7 @@ export class DemoBackend {
   }
 
   /** Same rules as the database: live, logged in, a watch-time spin (2 hours in chat since the last one,
-   *  12 hours after it) or a bonus spin. */
+   *  24 hours after it) or a bonus spin. */
   spin(): { prize: number; spinsLeft: number } {
     return this.mutate((s) => {
       if (s.viewer.state === 'out') fail('not_logged_in');

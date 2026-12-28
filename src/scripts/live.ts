@@ -23,7 +23,7 @@ export interface Me {
   spins: number;
   watchedNow: number;
   spunNow: boolean;
-  /** End of the viewer's 12 hours after their last spin (null: no wait). */
+  /** End of the viewer's 24 hours after their last spin (null: no wait). */
   wheelReadyAt: number | null;
   myVote: string | null;
   /** This viewer's saved bingo pick (5 event ids), or null. */
