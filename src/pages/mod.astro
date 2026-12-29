@@ -304,7 +304,8 @@ const favicon = await getImage({ src: emote, format: 'png', width: 64 });
       /* M3 unsaved changes: tag next to the title, the save row sticks to the bottom while editing */
       .pill.unsaved { margin-left: 6px; vertical-align: 3px; background: #F2C14E; color: #1A1300; font-style: normal; }
       .card.dirty { border-color: #6B5A26; }
-      .card.dirty .row:has(> .btn-primary) { position: sticky; bottom: 0; z-index: 2; margin: 10px calc(-1 * var(--px)) calc(-1 * var(--py)); padding: 10px var(--px); background: #0B1018; border-top: 1px solid #6B5A26; }
+      /* never a draw button: with names typed on Tombole, «Trage la sorți» stuck to the screen as if it saved them (29 Dec 2026) */
+      .card.dirty .row:has(> .btn-primary):not(:has([data-act$="Draw"])) { position: sticky; bottom: 0; z-index: 2; margin: 10px calc(-1 * var(--px)) calc(-1 * var(--py)); padding: 10px var(--px); background: #0B1018; border-top: 1px solid #6B5A26; }
       /* M4 one status chip on phones */
       .hd { display: none; }
       .hsum { display: inline-block; padding: 3px 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: .04em; white-space: nowrap; }

@@ -1613,7 +1613,8 @@ function parseManual(text: string): { rows: { name: string; n: number }[] } | { 
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i].trim();
     if (!t) continue;
-    const m = t.match(/^(.*?)(?:\s*[,;\t]\s*|\s+[x×*]\s*)(\d{1,4})$/i);
+    // «nume, 3», «nume 3», «nume x3», «nume: 3», «nume - 3», «nume (3)», also with «șanse» at the end.
+    const m = t.match(/^(.*?)(?:\s*[,;:=(\t]\s*|\s+[x×*–-]\s*|\s+)(\d{1,4})\)?(?:\s*(?:[șsş]ans[aăe]|x))?$/i);
     const name = (m ? m[1] : t).trim().replace(/^@/, '');
     const n = m ? Number(m[2]) : 1;
     if (!name || name.length > 40 || n < 1 || n > 1000) return { bad: i + 1 };
@@ -1678,7 +1679,8 @@ function peopleRows(r: Raffle): string {
     return `<li><span class="grow"><strong>${esc(p.name)}</strong>${unknown}<br><span class="muted">${parts}</span></span>
       <strong class="rf-tot" title="Șanse">${fmtInt(p.total)}</strong>
       ${drawn || !ext ? '' : `<button class="btn-ghost btn-s" data-act="pplMinus" data-id="${r.id}" data-row="${p.rows[0] ?? ''}"${p.ext ? '' : ' disabled'} aria-label="O șansă externă mai puțin pentru ${esc(p.name)}">−1</button>
-      <button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(p.login || p.name)}" aria-label="O șansă externă în plus pentru ${esc(p.name)}">+1</button>`}</li>`;
+      <button class="btn-ghost btn-s" data-act="pplPlus" data-id="${r.id}" data-name="${esc(p.login || p.name)}" aria-label="O șansă externă în plus pentru ${esc(p.name)}">+1</button>
+      ${p.ext && p.rows.length ? `<button class="btn-ghost btn-s btn-danger" data-act="pplDel" data-id="${r.id}" data-rows="${p.rows.join(',')}" data-name="${esc(p.name)}" data-n="${p.ext}" aria-label="Scoate șansele Elodoku.com ale lui ${esc(p.name)}">Scoate</button>` : ''}`}</li>`;
   }).join('');
   const more = hit.length > 100 ? `<li class="muted">și încă ${fmtInt(hit.length - 100)}: caută numele</li>` : '';
   return rows + more + add || `<li class="muted">${q ? 'Nimeni.' : 'Nimeni încă.'}</li>`;
@@ -1702,8 +1704,8 @@ function peopleHtml(r: Raffle): string {
       <label class="inline" style="display:block">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
         <textarea class="field" id="rf${r.id}Manual" rows="3" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
-        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
         <button class="btn-ghost" data-act="manualAdd" data-id="${r.id}">Adaugă</button>
+        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
         ${(r.manual ?? []).length ? `<button class="btn-ghost btn-danger" data-act="manualDel" data-id="${r.id}">Scoate toate externe</button>` : ''}
       </div>`}
       <div style="height:14px"></div>
@@ -1726,8 +1728,8 @@ function raffleManualHtml(r: Raffle): string {
     ${drawn ? '' : `<label class="inline" style="display:block;margin-top:12px">Un nume pe rând <span class="lbl-note">· <strong>nume, 3</strong> = 3 șanse</span>
       <textarea class="field" id="rf${r.id}Manual" rows="4" placeholder="nume1&#10;nume2, 3" style="display:block;width:100%;margin-top:6px"></textarea></label>
       <div class="row">
-        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
         <button class="btn-ghost" data-act="manualAdd" data-id="${r.id}">Adaugă</button>
+        <label class="inline">Sursa<input class="field" id="rf${r.id}Source" maxlength="40" placeholder="opțional, ex: YouTube"></label>
         ${list.length ? `<button class="btn-ghost btn-danger" data-act="manualDel" data-id="${r.id}">Scoate toate</button>` : ''}
       </div>`}
     ${rows ? `<ul class="list" style="margin:10px 16px 14px;max-height:320px;overflow:auto">${rows}</ul>` : '<div style="height:14px"></div>'}
@@ -1985,6 +1987,8 @@ function typedValues(): Map<string, string> {
 }
 /** Set after an action succeeded: the next render starts the forms afresh. */
 let resetTyped = false;
+/** The raffle whose typed outside names were just sent. Any other action (a +1, a draw) leaves typed names in place. */
+let manualSent: number | null = null;
 
 // ---- M3: unsaved changes. A card is «NESALVAT» while it holds a list draft or a field
 // whose value differs from what was loaded; leaving the page then asks first. ----
@@ -1999,7 +2003,20 @@ function selectChanged(el: HTMLSelectElement): boolean {
   const start = Math.max(0, [...el.options].findIndex((o) => o.defaultSelected));
   return el.selectedIndex !== start;
 }
+/** Typed outside names (owner, 29 Dec 2026: names typed on /mod were never saved, the button went unseen): the
+ *  button under them turns blue and says what it saves. */
+function manualButtons() {
+  app.querySelectorAll<HTMLButtonElement>('button[data-act="manualAdd"]').forEach((b) => {
+    const p = parseManual((document.getElementById(`rf${b.dataset.id}Manual`) as HTMLTextAreaElement | null)?.value ?? '');
+    const rows = 'rows' in p ? p.rows : [];
+    const on = 'bad' in p || rows.length > 0;
+    b.classList.toggle('btn-primary', on);
+    b.classList.toggle('btn-ghost', !on);
+    b.textContent = rows.length ? `Adaugă ${count(rows.length, 'nume', 'nume')} · ${count(rows.reduce((t, x) => t + x.n, 0), 'șansă', 'șanse')}` : 'Adaugă';
+  });
+}
 function markUnsaved() {
+  manualButtons();
   const drafts = draftCards();
   app.querySelectorAll<HTMLElement>('section.card[id]').forEach((card) => {
     const on = !!drafts[card.id] || [...card.querySelectorAll<HTMLInputElement>('input, textarea, select')].some(fieldChanged);
@@ -2420,7 +2437,9 @@ function render() {
   const cards = (BUNDLE[S.view] ?? [S.view]).map((id) => sec[id]?.() ?? '').join('\n');
   // A live refresh (every sub re-draws the page) must not undo what a moderator
   // typed but hasn't sent yet: «Îngheață 120 min» would quietly become the default 5.
-  const typed = resetTyped ? new Map<string, string>() : typedValues();
+  const typed = typedValues();
+  if (resetTyped) for (const id of [...typed.keys()]) if (!/^rf\d+(Manual|Source)$/.test(id)) typed.delete(id);
+  if (resetTyped && manualSent !== null) { typed.delete(`rf${manualSent}Manual`); typed.delete(`rf${manualSent}Source`); manualSent = null; }
   resetTyped = false;
   app.innerHTML = `${testStripHtml()}
   <datalist id="sponsorNames">${sponsorNames().map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
@@ -2761,6 +2780,13 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     manualOpen.add(id);
     return call('mod_raffle_manual_step', { p_id: id, p_name: null, p_row: Number(el.dataset.row), p_delta: -1 }, '−1 șansă.');
   },
+  /** All of one person's outside chances at once (owner, 29 Dec 2026); their points and tickets stay. */
+  pplDel: async (el) => {
+    const id = Number(el.dataset.id), rows = (el.dataset.rows ?? '').split(',').map(Number).filter((x) => x > 0);
+    if (!rows.length || !ask(`Scoți ${el.dataset.name}: ${count(Number(el.dataset.n), 'șansă', 'șanse')} de pe Elodoku.com?`)) return;
+    manualOpen.add(id);
+    for (const row of rows) await call('mod_raffle_manual_del', { p_id: id, p_row: row }, `Scos: ${el.dataset.name}.`);
+  },
   manualAdd: (el) => {
     const id = Number(el.dataset.id);
     const p = parseManual((document.getElementById(`rf${id}Manual`) as HTMLTextAreaElement | null)?.value ?? '');
@@ -2768,8 +2794,9 @@ const acts: Record<string, (el: HTMLElement) => unknown> = {
     if (!p.rows.length) return say('Scrie cel puțin un nume.', true);
     const n = p.rows.reduce((t, x) => t + x.n, 0);
     manualOpen.add(id);
+    manualSent = id;
     return call('mod_raffle_manual_add', { p_id: id, p_rows: p.rows, p_source: val(`rf${id}Source`) || null }, `Adăugat: ${count(n, 'șansă', 'șanse')}.`)
-      .then(() => warnUnknown(id, p.rows.map((x) => x.name)));
+      .then(() => warnUnknown(id, p.rows.map((x) => x.name)), (err) => { manualSent = null; throw err; });
   },
   manualDel: (el) => {
     const id = Number(el.dataset.id), row = el.dataset.row ? Number(el.dataset.row) : null;
