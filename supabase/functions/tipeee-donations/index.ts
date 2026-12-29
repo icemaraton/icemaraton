@@ -13,24 +13,13 @@
 // Deployed with verify_jwt = false; the cron call is checked with x-cron-secret.
 
 import { admin, chatLine, json, safeEqual } from '../_shared/twitch.ts';
+import { parseDate, processDonations, type TipeeeEvent } from '../_shared/tipeee.ts';
 
 const API = 'https://api.tipeeestream.com/v1.0/events.json';
 const LOOKBACK_MS = 2 * 60_000;
 
-interface TipeeeEvent {
-  id?: number | string;
-  ref?: string;
-  type?: string;
-  created_at?: string;
-  inserted_at?: string;
-  parameters?: { username?: string; amount?: number | string; currency?: string; message?: string };
-  'parameters.amount'?: number | string;
-}
-
 // TipeeeStream wants a datetime with a timezone offset.
 const tipeeeDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, '+00:00');
-// ...and answers with offsets like "+0100"; make them ISO ("+01:00") before parsing.
-const parseDate = (s?: string) => Date.parse((s ?? '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
 // The list is in datas.items (the 2019 docs say "events").
 // deno-lint-ignore no-explicit-any
 const items = (d: any): TipeeeEvent[] => d?.datas?.items ?? d?.events ?? [];
@@ -115,65 +104,34 @@ Deno.serve(async (req) => {
   }
 
   const live = cfg.timer_status === 'live';
-  const timerStarted = cfg.timer_started ? Date.parse(cfg.timer_started) : 0;
-  let newest = Date.parse(cfg.since ?? cfg.started);
-  let counted = 0;
-
-  for (const e of events) {
-    if (e.type && e.type !== 'donation') continue;
-    const at = parseDate(e.created_at ?? e.inserted_at);
-    if (!Number.isFinite(at) || at < started) continue;
-    newest = Math.max(newest, at);
-
-    const p = e.parameters ?? {};
-    const amount = Number(p.amount ?? e['parameters.amount']) || 0;
-    const id = e.id ?? e.ref;
-    if (!live) {
-      // Not live: nothing counts, but an active rehearsal on /mod plays it on the practice clock.
-      if (amount > 0 && id !== undefined) {
-        const { error: rhError } = await db.rpc('tipeee_rehearsal', {
-          p_id: `tipeee:${id}`, p_user: (p.username ?? '').trim() || 'Anonim', p_amount: amount, p_currency: String(p.currency ?? 'EUR').toUpperCase(),
-        });
-        if (rhError) console.error('tipeee_rehearsal', id, rhError.message);
-      }
-      continue;
-    }
-    if (at < timerStarted) continue;
-    if (amount <= 0 || id === undefined) continue;
-    const currency = String(p.currency ?? 'EUR').toUpperCase();
-    // Euros only (owner, 23 Nov 2026, B-09): no conversion table. A donation in another
-    // currency adds no time and isn't added to Strâns; it waits on /mod («De făcut acum»)
-    // for a moderator to decide, and the warning stays in the function logs.
-    if (currency !== 'EUR') {
-      console.warn('donation not in EUR, not counted; sent to /mod', id, amount, currency);
-      const { error: skipError } = await db.rpc('tipeee_skip', {
-        p_external_id: `tipeee:${id}`,
-        p_user_name: (p.username ?? '').trim() || 'Anonim',
-        p_amount: amount,
-        p_currency: currency,
-        p_at: new Date(at).toISOString(),
+  const { newest, counted, failed } = await processDonations(events, {
+    live, started, timerStarted: cfg.timer_started ? Date.parse(cfg.timer_started) : 0, since: Date.parse(cfg.since ?? cfg.started),
+  }, {
+    // Euros while live: on the clock (deduped on the donation id).
+    record: async (d) => {
+      const { data: ev, error } = await db.rpc('record_event', {
+        p_source: 'donation', p_kind: 'donation', p_external_id: d.id, p_user_name: d.user, p_quantity: d.amount, p_currency: d.currency,
       });
-      if (skipError) console.error('tipeee_skip', id, skipError.message);
-      continue;
-    }
+      if (error) throw new Error(`record_${error.code ?? 'error'}: ${error.message}`);
+      await chatLine(db, (ev as { id?: number } | null)?.id);
+    },
+    // Another currency adds no time and isn't in Strâns; it waits on /mod («De făcut acum»), and the warning stays in the logs.
+    skip: async (d) => {
+      console.warn('donation not in EUR, not counted; sent to /mod', d.id, d.amount, d.currency);
+      const { error } = await db.rpc('tipeee_skip', {
+        p_external_id: d.id, p_user_name: d.user, p_amount: d.amount, p_currency: d.currency, p_at: new Date(d.at).toISOString(),
+      });
+      if (error) throw new Error(`skip: ${error.message}`);
+    },
+    // Not live: nothing counts, but an active rehearsal on /mod plays it on the practice clock.
+    rehearse: async (d) => {
+      const { error } = await db.rpc('tipeee_rehearsal', { p_id: d.id, p_user: d.user, p_amount: d.amount, p_currency: d.currency });
+      if (error) console.error('tipeee_rehearsal', d.id, error.message);
+    },
+  });
 
-    const { data: ev, error } = await db.rpc('record_event', {
-      p_source: 'donation',
-      p_kind: 'donation',
-      p_external_id: `tipeee:${id}`,
-      p_user_name: (p.username ?? '').trim() || 'Anonim',
-      p_quantity: amount,
-      p_currency: currency,
-    });
-    if (error) {
-      console.error('record_event', id, error.message);
-      await mark(null, counted, `record_${error.code ?? 'error'}`);
-      return json({ error: error.message }, 500);
-    }
-    await chatLine(db, (ev as { id?: number } | null)?.id);
-    counted++;
-  }
-
-  await mark(newest, counted, null);
-  return json({ checked: events.length, counted, live, keySource });
+  // A failed donation is tried again every run and shows red on /mod (and on Discord); the others count meanwhile.
+  for (const f of failed) console.error('donation failed', f.id, f.error);
+  await mark(newest, counted, failed.length ? `donation_failed ${failed[0].id}` : null);
+  return json({ checked: events.length, counted, live, keySource, failed: failed.length });
 });
