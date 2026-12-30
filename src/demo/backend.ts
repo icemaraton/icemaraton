@@ -1866,7 +1866,7 @@ export class DemoBackend {
   }
 }
 
-const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: new Date().setHours(0, 0, 0, 0), step: { target: 200, reward: 'Song request ON' } };
+const demoDayGoal = (s: DemoState) => s.dayGoal ?? { target: 250, reward: 'Înghețăm timpul la noapte', amount: 113, since: new Date().setHours(0, 0, 0, 0), step: null };
 const demoNotes = (s: DemoState) => s.notes ?? [{ id: 1, text: 'Să dai refresh la daily goal widget, să îți ia ceva dacă s-a donat în freeze. Am adăugat donația de aseară, dar îi trebuie refresh să ia bine datele de după freeze.', at: new Date(Date.now() - 3 * 3_600_000).toISOString() }];
 /** Yesterday met, the day before not (sample results for /mod/?demo). */
 const demoDayDays = (s: DemoState): DayResult[] => s.dayDays ?? [[1, 262], [2, 143]].map(([ago, amount]) => ({ day: new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10), target: 250, reward: 'Înghețăm timpul la noapte', amount, met: amount >= 250, seen: false }));

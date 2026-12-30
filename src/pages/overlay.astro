@@ -394,7 +394,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
       @keyframes trPop { 0%, 88%, 100% { transform: none; } 92% { transform: scale(1.05); } 96% { transform: scale(.99); } }
       @media (prefers-reduced-motion: reduce) { .tr-hot, .tr-edge::before { animation: none; } }
       .tr-list { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--n, 9), 1fr); }
-      .tr-list li:nth-child(n + 5) { grid-column: 1 / -1; }   /* the first four are short: two on a row */
+      .tr-list li:nth-child(n + 7) { grid-column: 1 / -1; }   /* the first six are short: two on a row */
       .tr-list li { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .tr-list b { flex: none; width: 32px; font: italic 900 14px/1.1 'Barlow Condensed', sans-serif; color: var(--ice); font-variant-numeric: tabular-nums; }
       .tr-list span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 14px/1.1 'Barlow Condensed', sans-serif; color: #DCE3EC; }
@@ -797,7 +797,7 @@ const mascot = await getImage({ src: logo, format: 'webp', width: 400 });
         <p class="tr-note">Nu uitați: fiecare 1 € donat sau subscribe adaugă <b>6 minute</b> pe cronometru.</p>
         <p class="tr-head">Alerte troll</p>
         <p class="tr-hot"><i class="tr-edge" aria-hidden="true"></i><em>{trollHot.tag}</em><b>{trollHot.amount}</b><span>{trollHot.text}</span></p>
-        <ul class="tr-list" style={`--n:${trollAlerts.length - 2}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
+        <ul class="tr-list" style={`--n:${trollAlerts.length - 3}`}>{trollAlerts.map(([a, b]) => <li><b>{a}</b><span>{b}</span></li>)}</ul>
       </div>
       <div class="ov-day" data-part="day" data-state="run">
         <p class="dy-head"><span data-dhead>Obiectivul zilei</span><b data-dleft></b></p>
